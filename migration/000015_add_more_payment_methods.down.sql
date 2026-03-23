@@ -1,0 +1,4 @@
+-- It's difficult to remove values from an enum in Postgres without dropping/recreating.
+-- For a simple project, we might just leave the values there or provide a complex script.
+-- For now, we'll leave it as a no-op or a note.
+-- SELECT 1;

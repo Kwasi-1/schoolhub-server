@@ -1,0 +1,59 @@
+version: "2"
+sql:
+  - engine: "postgresql"
+    queries: "db/query/"
+    schema: "migration/"
+    gen:
+      go:
+        package: "db"
+        out: "db/sqlc"
+        sql_package: "pgx/v5"
+        emit_json_tags: true
+        emit_empty_slices: true
+        emit_pointers_for_null_types: true
+        emit_interface: true
+        overrides:
+          - db_type: "uuid"
+            go_type:
+              import: "github.com/google/uuid"
+              type: "UUID"
+          - db_type: "timestamptz"
+            go_type:
+              import: "time"
+              type: "Time"
+          - db_type: "jsonb"
+            go_type:
+              import: "encoding/json"
+              type: "RawMessage"
+          - db_type: "text[]"
+            go_type:
+              type: "[]string"
+          - db_type: "question_type"
+            go_type: "string"
+          - db_type: "question_type[]"
+            go_type:
+              type: "[]string"
+          - db_type: "user_role"
+            go_type: "string"
+          - db_type: "status_type"
+            go_type: "string"
+          - db_type: "gender_type"
+            go_type: "string"
+          - db_type: "assignment_status"
+            go_type: "string"
+          - db_type: "submission_status"
+            go_type: "string"
+          - db_type: "resource_type"
+            go_type: "string"
+          - db_type: "operation_status"
+            go_type: "string"
+          - db_type: "data_operation_status"
+            go_type: "string"
+          - db_type: "data_operation_type"
+            go_type: "string"
+          - db_type: "library_resource_type"
+            go_type: "string"
+          - db_type: "library_resource_status"
+            go_type: "string"
+          - db_type: "borrowing_status"
+            go_type: "string"
