@@ -1,6 +1,5 @@
-DB_URL=postgresql://neondb_owner:npg_ahy5iuJxmYH1@ep-winter-heart-agui83d5-pooler.c-2.eu-central-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require
-# DB_URL=postgres://postgres:Kelvin@localhost:5432/lms?sslmode=disable
-
+-include .env
+DB_URL ?= $(DATABASE_URL)
 # Run the server
 server:
 	go run main.go

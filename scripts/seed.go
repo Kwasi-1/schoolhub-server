@@ -1,4 +1,5 @@
 //go:build ignore
+
 package main
 
 import (
@@ -13,9 +14,10 @@ import (
 )
 
 func main() {
-	// Load .env file
-	if err := godotenv.Load(); err != nil {
-		log.Println("Warning: .env file not found, using environment variables")
+	if err := godotenv.Load("../.env"); err != nil {
+		if err := godotenv.Load(); err != nil {
+			log.Println("Warning: .env file not found, using environment variables")
+		}
 	}
 
 	databaseURL := os.Getenv("DATABASE_URL")
@@ -33,7 +35,7 @@ func main() {
 	fmt.Println("Connected to database successfully")
 
 	// 1. Create or Get School "Mhilson"
-	schoolName := "Mhilson"
+	schoolName := "Milson High"
 	var schoolID string
 	err = conn.QueryRow(ctx, "SELECT id FROM schools WHERE name = $1 LIMIT 1", schoolName).Scan(&schoolID)
 	if err != nil {
@@ -47,6 +49,23 @@ func main() {
 				log.Fatalf("Failed to create school: %v", err)
 			}
 			fmt.Printf("Created School: %s (ID: %s)\n", schoolName, schoolID)
+
+			var subID string
+			err = conn.QueryRow(ctx, `
+				INSERT INTO subscriptions (school_id, interval, status, start_date, expiry_date, base_amount, total_amount, type)
+				VALUES ($1, 'yearly', 'active', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP + INTERVAL '1 year', 11999.00, 11999.00, 'base')
+				RETURNING id
+			`, schoolID).Scan(&subID)
+			if err != nil {
+				log.Printf("Failed to create default subscription: %v\n", err)
+			} else {
+				// Insert Max Tier subscription item
+				_, _ = conn.Exec(ctx, `
+					INSERT INTO subscription_items (subscription_id, item_name, amount)
+					VALUES ($1, 'Max', 11999.00)
+				`, subID)
+				fmt.Printf("Created Default 'Max' Subscription for School (ID: %s)\n", subID)
+			}
 		} else {
 			log.Fatalf("Failed to query school: %v", err)
 		}
