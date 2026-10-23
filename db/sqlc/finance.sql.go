@@ -127,7 +127,7 @@ INSERT INTO fee_structures (
     status
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9
-) RETURNING id, school_id, class_id, name, amount, description, type, academic_year_id, term_id, created_at, updated_at, status
+) RETURNING id, school_id, class_id, name, amount, description, type, status, academic_year_id, term_id, created_at, updated_at
 `
 
 type CreateFeeStructureParams struct {
@@ -163,11 +163,11 @@ func (q *Queries) CreateFeeStructure(ctx context.Context, arg CreateFeeStructure
 		&i.Amount,
 		&i.Description,
 		&i.Type,
+		&i.Status,
 		&i.AcademicYearID,
 		&i.TermID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.Status,
 	)
 	return i, err
 }
@@ -268,7 +268,7 @@ func (q *Queries) GetFeeAdjustmentRequest(ctx context.Context, id uuid.UUID) (Fe
 }
 
 const getFeeStructure = `-- name: GetFeeStructure :one
-SELECT id, school_id, class_id, name, amount, description, type, academic_year_id, term_id, created_at, updated_at, status FROM fee_structures WHERE id = $1 LIMIT 1
+SELECT id, school_id, class_id, name, amount, description, type, status, academic_year_id, term_id, created_at, updated_at FROM fee_structures WHERE id = $1 LIMIT 1
 `
 
 func (q *Queries) GetFeeStructure(ctx context.Context, id uuid.UUID) (FeeStructure, error) {
@@ -282,11 +282,11 @@ func (q *Queries) GetFeeStructure(ctx context.Context, id uuid.UUID) (FeeStructu
 		&i.Amount,
 		&i.Description,
 		&i.Type,
+		&i.Status,
 		&i.AcademicYearID,
 		&i.TermID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.Status,
 	)
 	return i, err
 }
@@ -551,7 +551,7 @@ func (q *Queries) ListFeeAdjustmentRequests(ctx context.Context, schoolID uuid.U
 
 const listFeeStructures = `-- name: ListFeeStructures :many
 SELECT 
-    fs.id, fs.school_id, fs.class_id, fs.name, fs.amount, fs.description, fs.type, fs.academic_year_id, fs.term_id, fs.created_at, fs.updated_at, fs.status,
+    fs.id, fs.school_id, fs.class_id, fs.name, fs.amount, fs.description, fs.type, fs.status, fs.academic_year_id, fs.term_id, fs.created_at, fs.updated_at,
     c.name as class_name,
     c.code as class_code,
     ay.name as academic_year_name,
@@ -572,11 +572,11 @@ type ListFeeStructuresRow struct {
 	Amount           pgtype.Numeric      `json:"amount"`
 	Description      *string             `json:"description"`
 	Type             FeeStructureType    `json:"type"`
+	Status           NullOperationStatus `json:"status"`
 	AcademicYearID   uuid.UUID           `json:"academic_year_id"`
 	TermID           uuid.UUID           `json:"term_id"`
 	CreatedAt        pgtype.Timestamptz  `json:"created_at"`
 	UpdatedAt        pgtype.Timestamptz  `json:"updated_at"`
-	Status           NullOperationStatus `json:"status"`
 	ClassName        *string             `json:"class_name"`
 	ClassCode        *string             `json:"class_code"`
 	AcademicYearName string              `json:"academic_year_name"`
@@ -600,11 +600,11 @@ func (q *Queries) ListFeeStructures(ctx context.Context, schoolID uuid.UUID) ([]
 			&i.Amount,
 			&i.Description,
 			&i.Type,
+			&i.Status,
 			&i.AcademicYearID,
 			&i.TermID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
-			&i.Status,
 			&i.ClassName,
 			&i.ClassCode,
 			&i.AcademicYearName,
@@ -975,7 +975,7 @@ UPDATE fee_structures SET
     term_id = COALESCE($8, term_id),
     updated_at = CURRENT_TIMESTAMP
 WHERE id = $1 AND school_id = $2
-RETURNING id, school_id, class_id, name, amount, description, type, academic_year_id, term_id, created_at, updated_at, status
+RETURNING id, school_id, class_id, name, amount, description, type, status, academic_year_id, term_id, created_at, updated_at
 `
 
 type UpdateFeeStructureParams struct {
@@ -1009,11 +1009,11 @@ func (q *Queries) UpdateFeeStructure(ctx context.Context, arg UpdateFeeStructure
 		&i.Amount,
 		&i.Description,
 		&i.Type,
+		&i.Status,
 		&i.AcademicYearID,
 		&i.TermID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.Status,
 	)
 	return i, err
 }
@@ -1023,7 +1023,7 @@ UPDATE fee_structures SET
     status = $2,
     updated_at = CURRENT_TIMESTAMP
 WHERE id = $1 AND school_id = $3
-RETURNING id, school_id, class_id, name, amount, description, type, academic_year_id, term_id, created_at, updated_at, status
+RETURNING id, school_id, class_id, name, amount, description, type, status, academic_year_id, term_id, created_at, updated_at
 `
 
 type UpdateFeeStructureStatusParams struct {
@@ -1043,11 +1043,11 @@ func (q *Queries) UpdateFeeStructureStatus(ctx context.Context, arg UpdateFeeStr
 		&i.Amount,
 		&i.Description,
 		&i.Type,
+		&i.Status,
 		&i.AcademicYearID,
 		&i.TermID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.Status,
 	)
 	return i, err
 }

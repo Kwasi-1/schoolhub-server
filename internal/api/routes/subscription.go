@@ -15,6 +15,7 @@ func SetupAdminSubscriptionRoutes(group *gin.RouterGroup, handler *handlers.Subs
 	group.POST("/downgrade", handler.DowngradeSubscription)
 	group.POST("/:id/cancel", handler.CancelSubscription)
 	group.POST("/:id/reactivate", handler.ReactivateSubscription)
+	group.GET("/modules/:id/items", handler.GetSchoolModules)
 }
 
 func SetupSuperAdminSubscriptionRoutes(group *gin.RouterGroup, handler *handlers.SubscriptionHandler) {
@@ -25,4 +26,5 @@ func SetupSuperAdminSubscriptionRoutes(group *gin.RouterGroup, handler *handlers
 	group.PUT("/pricing", handler.UpdatePricing)
 	group.POST("/vouchers", handler.CreateVoucher)
 	group.POST("/:id/immediate-cancel", handler.ImmediateCancelSubscription)
+	group.GET("/modules", handler.ListModules)
 }

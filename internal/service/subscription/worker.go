@@ -45,7 +45,7 @@ func (w *Worker) ProcessSubscribers(ctx context.Context) {
 	}
 
 	for _, sub := range expiring {
-		if *sub.CancelAtPeriodEnd {
+		if sub.CancelAtPeriodEnd != nil && *sub.CancelAtPeriodEnd {
 			w.expireSubscription(ctx, sub)
 		} else if sub.ScheduledDowngradeToInterval.Valid {
 			w.downgradeSubscription(ctx, sub)
@@ -78,23 +78,10 @@ func (w *Worker) expireSubscription(ctx context.Context, sub db.Subscription) {
 	// 1. Mark status as expired
 	w.store.UpdateSubscriptionStatus(ctx, db.UpdateSubscriptionStatusParams{
 		ID:     sub.ID,
-		Status: db.NullSubscriptionStatus{SubscriptionStatus: db.SubscriptionStatusExpired, Valid: true},
+		Status: db.SubscriptionStatusExpired,
 	})
 
-	// 2. Revoke all access
-	w.store.RevokeAllSchoolModules(ctx, sub.SchoolID)
-	w.store.RevokeAllSchoolFeatures(ctx, sub.SchoolID)
-
-	// 3. Update school status
-	params := db.UpdateSchoolSubscriptionStatusParams{
-		ID: sub.SchoolID,
-	}
-	if sub.Type.SubscriptionType == db.SubscriptionTypeMaintenance {
-		params.ManagementActive = &[]bool{false}[0]
-	} else {
-		params.SubscriptionActive = &[]bool{false}[0]
-	}
-	w.store.UpdateSchoolSubscriptionStatus(ctx, params)
+	// Access is naturally revoked because CheckSchoolModuleAccess checks for 'active' status.
 }
 
 func (w *Worker) downgradeSubscription(ctx context.Context, sub db.Subscription) {
@@ -121,6 +108,6 @@ func (w *Worker) downgradeSubscription(ctx context.Context, sub db.Subscription)
 	// 2. Mark old subscription as expired
 	w.store.UpdateSubscriptionStatus(ctx, db.UpdateSubscriptionStatusParams{
 		ID:     sub.ID,
-		Status: db.NullSubscriptionStatus{SubscriptionStatus: db.SubscriptionStatusExpired, Valid: true},
+		Status: db.SubscriptionStatusExpired,
 	})
 }

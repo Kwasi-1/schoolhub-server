@@ -111,7 +111,7 @@ INSERT INTO report_cards (
     admin_remarks = EXCLUDED.admin_remarks,
     head_remarks = EXCLUDED.head_remarks,
     updated_at = CURRENT_TIMESTAMP
-RETURNING id, student_id, term_id, overall_average, overall_grade, status, admin_remarks, head_remarks, published_at, created_at, updated_at, rank, total_students, days_present, total_days
+RETURNING id, student_id, term_id, overall_average, overall_grade, rank, total_students, days_present, total_days, status, admin_remarks, head_remarks, published_at, created_at, updated_at
 `
 
 type CreateReportCardParams struct {
@@ -149,16 +149,16 @@ func (q *Queries) CreateReportCard(ctx context.Context, arg CreateReportCardPara
 		&i.TermID,
 		&i.OverallAverage,
 		&i.OverallGrade,
+		&i.Rank,
+		&i.TotalStudents,
+		&i.DaysPresent,
+		&i.TotalDays,
 		&i.Status,
 		&i.AdminRemarks,
 		&i.HeadRemarks,
 		&i.PublishedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.Rank,
-		&i.TotalStudents,
-		&i.DaysPresent,
-		&i.TotalDays,
 	)
 	return i, err
 }
@@ -444,7 +444,7 @@ func (q *Queries) GetManualGradesByComponent(ctx context.Context, gradingCompone
 }
 
 const getReportCard = `-- name: GetReportCard :one
-SELECT rc.id, rc.student_id, rc.term_id, rc.overall_average, rc.overall_grade, rc.status, rc.admin_remarks, rc.head_remarks, rc.published_at, rc.created_at, rc.updated_at, rc.rank, rc.total_students, rc.days_present, rc.total_days, u.first_name, u.last_name, s.class_instance_id, ci.class_id, c.name as class_name, t.name as term_name
+SELECT rc.id, rc.student_id, rc.term_id, rc.overall_average, rc.overall_grade, rc.rank, rc.total_students, rc.days_present, rc.total_days, rc.status, rc.admin_remarks, rc.head_remarks, rc.published_at, rc.created_at, rc.updated_at, u.first_name, u.last_name, s.class_instance_id, ci.class_id, c.name as class_name, t.name as term_name
 FROM report_cards rc
 JOIN students s ON rc.student_id = s.id
 JOIN users u ON s.user_id = u.id
@@ -465,16 +465,16 @@ type GetReportCardRow struct {
 	TermID          uuid.UUID            `json:"term_id"`
 	OverallAverage  pgtype.Numeric       `json:"overall_average"`
 	OverallGrade    *string              `json:"overall_grade"`
+	Rank            *int32               `json:"rank"`
+	TotalStudents   *int32               `json:"total_students"`
+	DaysPresent     *int32               `json:"days_present"`
+	TotalDays       *int32               `json:"total_days"`
 	Status          NullReportCardStatus `json:"status"`
 	AdminRemarks    *string              `json:"admin_remarks"`
 	HeadRemarks     *string              `json:"head_remarks"`
 	PublishedAt     pgtype.Timestamptz   `json:"published_at"`
 	CreatedAt       pgtype.Timestamptz   `json:"created_at"`
 	UpdatedAt       pgtype.Timestamptz   `json:"updated_at"`
-	Rank            *int32               `json:"rank"`
-	TotalStudents   *int32               `json:"total_students"`
-	DaysPresent     *int32               `json:"days_present"`
-	TotalDays       *int32               `json:"total_days"`
 	FirstName       string               `json:"first_name"`
 	LastName        string               `json:"last_name"`
 	ClassInstanceID uuid.UUID            `json:"class_instance_id"`
@@ -492,16 +492,16 @@ func (q *Queries) GetReportCard(ctx context.Context, arg GetReportCardParams) (G
 		&i.TermID,
 		&i.OverallAverage,
 		&i.OverallGrade,
+		&i.Rank,
+		&i.TotalStudents,
+		&i.DaysPresent,
+		&i.TotalDays,
 		&i.Status,
 		&i.AdminRemarks,
 		&i.HeadRemarks,
 		&i.PublishedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.Rank,
-		&i.TotalStudents,
-		&i.DaysPresent,
-		&i.TotalDays,
 		&i.FirstName,
 		&i.LastName,
 		&i.ClassInstanceID,
@@ -595,7 +595,7 @@ func (q *Queries) ListGradingComponents(ctx context.Context, gradingStructureID 
 }
 
 const listReportCards = `-- name: ListReportCards :many
-SELECT rc.id, rc.student_id, rc.term_id, rc.overall_average, rc.overall_grade, rc.status, rc.admin_remarks, rc.head_remarks, rc.published_at, rc.created_at, rc.updated_at, rc.rank, rc.total_students, rc.days_present, rc.total_days, u.first_name, u.last_name, ci.class_id, c.name as class_name
+SELECT rc.id, rc.student_id, rc.term_id, rc.overall_average, rc.overall_grade, rc.rank, rc.total_students, rc.days_present, rc.total_days, rc.status, rc.admin_remarks, rc.head_remarks, rc.published_at, rc.created_at, rc.updated_at, u.first_name, u.last_name, ci.class_id, c.name as class_name
 FROM report_cards rc
 JOIN students s ON rc.student_id = s.id
 JOIN users u ON s.user_id = u.id
@@ -617,16 +617,16 @@ type ListReportCardsRow struct {
 	TermID         uuid.UUID            `json:"term_id"`
 	OverallAverage pgtype.Numeric       `json:"overall_average"`
 	OverallGrade   *string              `json:"overall_grade"`
+	Rank           *int32               `json:"rank"`
+	TotalStudents  *int32               `json:"total_students"`
+	DaysPresent    *int32               `json:"days_present"`
+	TotalDays      *int32               `json:"total_days"`
 	Status         NullReportCardStatus `json:"status"`
 	AdminRemarks   *string              `json:"admin_remarks"`
 	HeadRemarks    *string              `json:"head_remarks"`
 	PublishedAt    pgtype.Timestamptz   `json:"published_at"`
 	CreatedAt      pgtype.Timestamptz   `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz   `json:"updated_at"`
-	Rank           *int32               `json:"rank"`
-	TotalStudents  *int32               `json:"total_students"`
-	DaysPresent    *int32               `json:"days_present"`
-	TotalDays      *int32               `json:"total_days"`
 	FirstName      string               `json:"first_name"`
 	LastName       string               `json:"last_name"`
 	ClassID        uuid.UUID            `json:"class_id"`
@@ -648,16 +648,16 @@ func (q *Queries) ListReportCards(ctx context.Context, arg ListReportCardsParams
 			&i.TermID,
 			&i.OverallAverage,
 			&i.OverallGrade,
+			&i.Rank,
+			&i.TotalStudents,
+			&i.DaysPresent,
+			&i.TotalDays,
 			&i.Status,
 			&i.AdminRemarks,
 			&i.HeadRemarks,
 			&i.PublishedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
-			&i.Rank,
-			&i.TotalStudents,
-			&i.DaysPresent,
-			&i.TotalDays,
 			&i.FirstName,
 			&i.LastName,
 			&i.ClassID,
@@ -831,7 +831,7 @@ UPDATE report_cards SET
     admin_remarks = COALESCE($2, admin_remarks),
     head_remarks = COALESCE($3, head_remarks),
     updated_at = CURRENT_TIMESTAMP
-WHERE id = $1 RETURNING id, student_id, term_id, overall_average, overall_grade, status, admin_remarks, head_remarks, published_at, created_at, updated_at, rank, total_students, days_present, total_days
+WHERE id = $1 RETURNING id, student_id, term_id, overall_average, overall_grade, rank, total_students, days_present, total_days, status, admin_remarks, head_remarks, published_at, created_at, updated_at
 `
 
 type UpdateReportCardRemarksParams struct {
@@ -849,16 +849,16 @@ func (q *Queries) UpdateReportCardRemarks(ctx context.Context, arg UpdateReportC
 		&i.TermID,
 		&i.OverallAverage,
 		&i.OverallGrade,
+		&i.Rank,
+		&i.TotalStudents,
+		&i.DaysPresent,
+		&i.TotalDays,
 		&i.Status,
 		&i.AdminRemarks,
 		&i.HeadRemarks,
 		&i.PublishedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.Rank,
-		&i.TotalStudents,
-		&i.DaysPresent,
-		&i.TotalDays,
 	)
 	return i, err
 }

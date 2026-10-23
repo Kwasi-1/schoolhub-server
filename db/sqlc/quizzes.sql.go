@@ -67,7 +67,7 @@ INSERT INTO quizzes (
     max_score
 ) VALUES (
     $1, $2, $3::text[]::question_type[], $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16
-) RETURNING id, title, duration, type, start_time, end_time, allow_retake, auto_grade, reveal_answers_after_quiz, shuffle_questions, number_of_questions, status, resubmission_limit, questions, subject_id, created_at, updated_at, linear, max_score
+) RETURNING id, title, duration, type, start_time, end_time, allow_retake, auto_grade, reveal_answers_after_quiz, shuffle_questions, number_of_questions, status, resubmission_limit, linear, max_score, questions, subject_id, created_at, updated_at
 `
 
 type CreateQuizParams struct {
@@ -123,18 +123,18 @@ func (q *Queries) CreateQuiz(ctx context.Context, arg CreateQuizParams) (Quiz, e
 		&i.NumberOfQuestions,
 		&i.Status,
 		&i.ResubmissionLimit,
+		&i.Linear,
+		&i.MaxScore,
 		&i.Questions,
 		&i.SubjectID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.Linear,
-		&i.MaxScore,
 	)
 	return i, err
 }
 
 const deleteQuiz = `-- name: DeleteQuiz :one
-DELETE FROM quizzes WHERE id = $1 RETURNING id, title, duration, type, start_time, end_time, allow_retake, auto_grade, reveal_answers_after_quiz, shuffle_questions, number_of_questions, status, resubmission_limit, questions, subject_id, created_at, updated_at, linear, max_score
+DELETE FROM quizzes WHERE id = $1 RETURNING id, title, duration, type, start_time, end_time, allow_retake, auto_grade, reveal_answers_after_quiz, shuffle_questions, number_of_questions, status, resubmission_limit, linear, max_score, questions, subject_id, created_at, updated_at
 `
 
 func (q *Queries) DeleteQuiz(ctx context.Context, id uuid.UUID) (Quiz, error) {
@@ -154,18 +154,18 @@ func (q *Queries) DeleteQuiz(ctx context.Context, id uuid.UUID) (Quiz, error) {
 		&i.NumberOfQuestions,
 		&i.Status,
 		&i.ResubmissionLimit,
+		&i.Linear,
+		&i.MaxScore,
 		&i.Questions,
 		&i.SubjectID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.Linear,
-		&i.MaxScore,
 	)
 	return i, err
 }
 
 const getQuizByID = `-- name: GetQuizByID :one
-SELECT id, title, duration, type, start_time, end_time, allow_retake, auto_grade, reveal_answers_after_quiz, shuffle_questions, number_of_questions, status, resubmission_limit, questions, subject_id, created_at, updated_at, linear, max_score FROM quizzes WHERE id = $1 LIMIT 1
+SELECT id, title, duration, type, start_time, end_time, allow_retake, auto_grade, reveal_answers_after_quiz, shuffle_questions, number_of_questions, status, resubmission_limit, linear, max_score, questions, subject_id, created_at, updated_at FROM quizzes WHERE id = $1 LIMIT 1
 `
 
 func (q *Queries) GetQuizByID(ctx context.Context, id uuid.UUID) (Quiz, error) {
@@ -185,19 +185,19 @@ func (q *Queries) GetQuizByID(ctx context.Context, id uuid.UUID) (Quiz, error) {
 		&i.NumberOfQuestions,
 		&i.Status,
 		&i.ResubmissionLimit,
+		&i.Linear,
+		&i.MaxScore,
 		&i.Questions,
 		&i.SubjectID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.Linear,
-		&i.MaxScore,
 	)
 	return i, err
 }
 
 const getQuizWithDetails = `-- name: GetQuizWithDetails :one
 SELECT
-    q.id, q.title, q.duration, q.type, q.start_time, q.end_time, q.allow_retake, q.auto_grade, q.reveal_answers_after_quiz, q.shuffle_questions, q.number_of_questions, q.status, q.resubmission_limit, q.questions, q.subject_id, q.created_at, q.updated_at, q.linear, q.max_score,
+    q.id, q.title, q.duration, q.type, q.start_time, q.end_time, q.allow_retake, q.auto_grade, q.reveal_answers_after_quiz, q.shuffle_questions, q.number_of_questions, q.status, q.resubmission_limit, q.linear, q.max_score, q.questions, q.subject_id, q.created_at, q.updated_at,
     s.name as subject_name,
         s.teacher_id,
     c.name as class_name,
@@ -226,12 +226,12 @@ type GetQuizWithDetailsRow struct {
 	NumberOfQuestions      int32                `json:"number_of_questions"`
 	Status                 NullAssignmentStatus `json:"status"`
 	ResubmissionLimit      *int32               `json:"resubmission_limit"`
+	Linear                 *bool                `json:"linear"`
+	MaxScore               *float64             `json:"max_score"`
 	Questions              []byte               `json:"questions"`
 	SubjectID              uuid.UUID            `json:"subject_id"`
 	CreatedAt              pgtype.Timestamptz   `json:"created_at"`
 	UpdatedAt              pgtype.Timestamptz   `json:"updated_at"`
-	Linear                 *bool                `json:"linear"`
-	MaxScore               *float64             `json:"max_score"`
 	SubjectName            string               `json:"subject_name"`
 	TeacherID              pgtype.UUID          `json:"teacher_id"`
 	ClassName              *string              `json:"class_name"`
@@ -258,12 +258,12 @@ func (q *Queries) GetQuizWithDetails(ctx context.Context, id uuid.UUID) (GetQuiz
 		&i.NumberOfQuestions,
 		&i.Status,
 		&i.ResubmissionLimit,
+		&i.Linear,
+		&i.MaxScore,
 		&i.Questions,
 		&i.SubjectID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.Linear,
-		&i.MaxScore,
 		&i.SubjectName,
 		&i.TeacherID,
 		&i.ClassName,
@@ -276,7 +276,7 @@ func (q *Queries) GetQuizWithDetails(ctx context.Context, id uuid.UUID) (GetQuiz
 }
 
 const listQuizzes = `-- name: ListQuizzes :many
-SELECT id, title, duration, type, start_time, end_time, allow_retake, auto_grade, reveal_answers_after_quiz, shuffle_questions, number_of_questions, status, resubmission_limit, questions, subject_id, created_at, updated_at, linear, max_score FROM quizzes ORDER BY start_time DESC
+SELECT id, title, duration, type, start_time, end_time, allow_retake, auto_grade, reveal_answers_after_quiz, shuffle_questions, number_of_questions, status, resubmission_limit, linear, max_score, questions, subject_id, created_at, updated_at FROM quizzes ORDER BY start_time DESC
 `
 
 func (q *Queries) ListQuizzes(ctx context.Context) ([]Quiz, error) {
@@ -302,12 +302,12 @@ func (q *Queries) ListQuizzes(ctx context.Context) ([]Quiz, error) {
 			&i.NumberOfQuestions,
 			&i.Status,
 			&i.ResubmissionLimit,
+			&i.Linear,
+			&i.MaxScore,
 			&i.Questions,
 			&i.SubjectID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
-			&i.Linear,
-			&i.MaxScore,
 		); err != nil {
 			return nil, err
 		}
@@ -321,7 +321,7 @@ func (q *Queries) ListQuizzes(ctx context.Context) ([]Quiz, error) {
 
 const listQuizzesByClassAndSubject = `-- name: ListQuizzesByClassAndSubject :many
 SELECT
-    q.id, q.title, q.duration, q.type, q.start_time, q.end_time, q.allow_retake, q.auto_grade, q.reveal_answers_after_quiz, q.shuffle_questions, q.number_of_questions, q.status, q.resubmission_limit, q.questions, q.subject_id, q.created_at, q.updated_at, q.linear, q.max_score,
+    q.id, q.title, q.duration, q.type, q.start_time, q.end_time, q.allow_retake, q.auto_grade, q.reveal_answers_after_quiz, q.shuffle_questions, q.number_of_questions, q.status, q.resubmission_limit, q.linear, q.max_score, q.questions, q.subject_id, q.created_at, q.updated_at,
     s.name as subject_name,
     (SELECT COUNT(*) FROM quiz_submissions qs WHERE qs.quiz_id = q.id) as submission_count
 FROM quizzes q
@@ -349,12 +349,12 @@ type ListQuizzesByClassAndSubjectRow struct {
 	NumberOfQuestions      int32                `json:"number_of_questions"`
 	Status                 NullAssignmentStatus `json:"status"`
 	ResubmissionLimit      *int32               `json:"resubmission_limit"`
+	Linear                 *bool                `json:"linear"`
+	MaxScore               *float64             `json:"max_score"`
 	Questions              []byte               `json:"questions"`
 	SubjectID              uuid.UUID            `json:"subject_id"`
 	CreatedAt              pgtype.Timestamptz   `json:"created_at"`
 	UpdatedAt              pgtype.Timestamptz   `json:"updated_at"`
-	Linear                 *bool                `json:"linear"`
-	MaxScore               *float64             `json:"max_score"`
 	SubjectName            string               `json:"subject_name"`
 	SubmissionCount        int64                `json:"submission_count"`
 }
@@ -382,12 +382,12 @@ func (q *Queries) ListQuizzesByClassAndSubject(ctx context.Context, arg ListQuiz
 			&i.NumberOfQuestions,
 			&i.Status,
 			&i.ResubmissionLimit,
+			&i.Linear,
+			&i.MaxScore,
 			&i.Questions,
 			&i.SubjectID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
-			&i.Linear,
-			&i.MaxScore,
 			&i.SubjectName,
 			&i.SubmissionCount,
 		); err != nil {
@@ -402,7 +402,7 @@ func (q *Queries) ListQuizzesByClassAndSubject(ctx context.Context, arg ListQuiz
 }
 
 const listQuizzesBySubject = `-- name: ListQuizzesBySubject :many
-SELECT id, title, duration, type, start_time, end_time, allow_retake, auto_grade, reveal_answers_after_quiz, shuffle_questions, number_of_questions, status, resubmission_limit, questions, subject_id, created_at, updated_at, linear, max_score FROM quizzes WHERE subject_id = $1 ORDER BY start_time DESC
+SELECT id, title, duration, type, start_time, end_time, allow_retake, auto_grade, reveal_answers_after_quiz, shuffle_questions, number_of_questions, status, resubmission_limit, linear, max_score, questions, subject_id, created_at, updated_at FROM quizzes WHERE subject_id = $1 ORDER BY start_time DESC
 `
 
 func (q *Queries) ListQuizzesBySubject(ctx context.Context, subjectID uuid.UUID) ([]Quiz, error) {
@@ -428,12 +428,12 @@ func (q *Queries) ListQuizzesBySubject(ctx context.Context, subjectID uuid.UUID)
 			&i.NumberOfQuestions,
 			&i.Status,
 			&i.ResubmissionLimit,
+			&i.Linear,
+			&i.MaxScore,
 			&i.Questions,
 			&i.SubjectID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
-			&i.Linear,
-			&i.MaxScore,
 		); err != nil {
 			return nil, err
 		}
@@ -447,7 +447,7 @@ func (q *Queries) ListQuizzesBySubject(ctx context.Context, subjectID uuid.UUID)
 
 const listQuizzesBySubjectForStudent = `-- name: ListQuizzesBySubjectForStudent :many
 SELECT
-    q.id, q.title, q.duration, q.type, q.start_time, q.end_time, q.allow_retake, q.auto_grade, q.reveal_answers_after_quiz, q.shuffle_questions, q.number_of_questions, q.status, q.resubmission_limit, q.questions, q.subject_id, q.created_at, q.updated_at, q.linear, q.max_score,
+    q.id, q.title, q.duration, q.type, q.start_time, q.end_time, q.allow_retake, q.auto_grade, q.reveal_answers_after_quiz, q.shuffle_questions, q.number_of_questions, q.status, q.resubmission_limit, q.linear, q.max_score, q.questions, q.subject_id, q.created_at, q.updated_at,
     qs.id as submission_id,
     qs.score as submission_score,
     qs.status as submission_status,
@@ -477,12 +477,12 @@ type ListQuizzesBySubjectForStudentRow struct {
 	NumberOfQuestions      int32                `json:"number_of_questions"`
 	Status                 NullAssignmentStatus `json:"status"`
 	ResubmissionLimit      *int32               `json:"resubmission_limit"`
+	Linear                 *bool                `json:"linear"`
+	MaxScore               *float64             `json:"max_score"`
 	Questions              []byte               `json:"questions"`
 	SubjectID              uuid.UUID            `json:"subject_id"`
 	CreatedAt              pgtype.Timestamptz   `json:"created_at"`
 	UpdatedAt              pgtype.Timestamptz   `json:"updated_at"`
-	Linear                 *bool                `json:"linear"`
-	MaxScore               *float64             `json:"max_score"`
 	SubmissionID           pgtype.UUID          `json:"submission_id"`
 	SubmissionScore        *float64             `json:"submission_score"`
 	SubmissionStatus       NullSubmissionStatus `json:"submission_status"`
@@ -512,12 +512,12 @@ func (q *Queries) ListQuizzesBySubjectForStudent(ctx context.Context, arg ListQu
 			&i.NumberOfQuestions,
 			&i.Status,
 			&i.ResubmissionLimit,
+			&i.Linear,
+			&i.MaxScore,
 			&i.Questions,
 			&i.SubjectID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
-			&i.Linear,
-			&i.MaxScore,
 			&i.SubmissionID,
 			&i.SubmissionScore,
 			&i.SubmissionStatus,
@@ -535,7 +535,7 @@ func (q *Queries) ListQuizzesBySubjectForStudent(ctx context.Context, arg ListQu
 
 const listQuizzesByTeacher = `-- name: ListQuizzesByTeacher :many
 SELECT
-    q.id, q.title, q.duration, q.type, q.start_time, q.end_time, q.allow_retake, q.auto_grade, q.reveal_answers_after_quiz, q.shuffle_questions, q.number_of_questions, q.status, q.resubmission_limit, q.questions, q.subject_id, q.created_at, q.updated_at, q.linear, q.max_score,
+    q.id, q.title, q.duration, q.type, q.start_time, q.end_time, q.allow_retake, q.auto_grade, q.reveal_answers_after_quiz, q.shuffle_questions, q.number_of_questions, q.status, q.resubmission_limit, q.linear, q.max_score, q.questions, q.subject_id, q.created_at, q.updated_at,
     s.name as subject_name,
         c.name as class_name,
     c.code as class_code,
@@ -564,12 +564,12 @@ type ListQuizzesByTeacherRow struct {
 	NumberOfQuestions      int32                `json:"number_of_questions"`
 	Status                 NullAssignmentStatus `json:"status"`
 	ResubmissionLimit      *int32               `json:"resubmission_limit"`
+	Linear                 *bool                `json:"linear"`
+	MaxScore               *float64             `json:"max_score"`
 	Questions              []byte               `json:"questions"`
 	SubjectID              uuid.UUID            `json:"subject_id"`
 	CreatedAt              pgtype.Timestamptz   `json:"created_at"`
 	UpdatedAt              pgtype.Timestamptz   `json:"updated_at"`
-	Linear                 *bool                `json:"linear"`
-	MaxScore               *float64             `json:"max_score"`
 	SubjectName            string               `json:"subject_name"`
 	ClassName              *string              `json:"class_name"`
 	ClassCode              string               `json:"class_code"`
@@ -601,12 +601,12 @@ func (q *Queries) ListQuizzesByTeacher(ctx context.Context, teacherID pgtype.UUI
 			&i.NumberOfQuestions,
 			&i.Status,
 			&i.ResubmissionLimit,
+			&i.Linear,
+			&i.MaxScore,
 			&i.Questions,
 			&i.SubjectID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
-			&i.Linear,
-			&i.MaxScore,
 			&i.SubjectName,
 			&i.ClassName,
 			&i.ClassCode,
@@ -626,7 +626,7 @@ func (q *Queries) ListQuizzesByTeacher(ctx context.Context, teacherID pgtype.UUI
 
 const listVisibleQuizzesForStudent = `-- name: ListVisibleQuizzesForStudent :many
 SELECT
-    q.id, q.title, q.duration, q.type, q.start_time, q.end_time, q.allow_retake, q.auto_grade, q.reveal_answers_after_quiz, q.shuffle_questions, q.number_of_questions, q.status, q.resubmission_limit, q.questions, q.subject_id, q.created_at, q.updated_at, q.linear, q.max_score,
+    q.id, q.title, q.duration, q.type, q.start_time, q.end_time, q.allow_retake, q.auto_grade, q.reveal_answers_after_quiz, q.shuffle_questions, q.number_of_questions, q.status, q.resubmission_limit, q.linear, q.max_score, q.questions, q.subject_id, q.created_at, q.updated_at,
     s.name as subject_name,
         qs.id as submission_id,
     qs.score as submission_score,
@@ -658,12 +658,12 @@ type ListVisibleQuizzesForStudentRow struct {
 	NumberOfQuestions      int32                `json:"number_of_questions"`
 	Status                 NullAssignmentStatus `json:"status"`
 	ResubmissionLimit      *int32               `json:"resubmission_limit"`
+	Linear                 *bool                `json:"linear"`
+	MaxScore               *float64             `json:"max_score"`
 	Questions              []byte               `json:"questions"`
 	SubjectID              uuid.UUID            `json:"subject_id"`
 	CreatedAt              pgtype.Timestamptz   `json:"created_at"`
 	UpdatedAt              pgtype.Timestamptz   `json:"updated_at"`
-	Linear                 *bool                `json:"linear"`
-	MaxScore               *float64             `json:"max_score"`
 	SubjectName            string               `json:"subject_name"`
 	SubmissionID           pgtype.UUID          `json:"submission_id"`
 	SubmissionScore        *float64             `json:"submission_score"`
@@ -694,12 +694,12 @@ func (q *Queries) ListVisibleQuizzesForStudent(ctx context.Context, arg ListVisi
 			&i.NumberOfQuestions,
 			&i.Status,
 			&i.ResubmissionLimit,
+			&i.Linear,
+			&i.MaxScore,
 			&i.Questions,
 			&i.SubjectID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
-			&i.Linear,
-			&i.MaxScore,
 			&i.SubjectName,
 			&i.SubmissionID,
 			&i.SubmissionScore,
@@ -735,7 +735,7 @@ UPDATE quizzes SET
     max_score = COALESCE($16, max_score),
     updated_at = CURRENT_TIMESTAMP
 WHERE id = $1
-RETURNING id, title, duration, type, start_time, end_time, allow_retake, auto_grade, reveal_answers_after_quiz, shuffle_questions, number_of_questions, status, resubmission_limit, questions, subject_id, created_at, updated_at, linear, max_score
+RETURNING id, title, duration, type, start_time, end_time, allow_retake, auto_grade, reveal_answers_after_quiz, shuffle_questions, number_of_questions, status, resubmission_limit, linear, max_score, questions, subject_id, created_at, updated_at
 `
 
 type UpdateQuizParams struct {
@@ -791,12 +791,12 @@ func (q *Queries) UpdateQuiz(ctx context.Context, arg UpdateQuizParams) (Quiz, e
 		&i.NumberOfQuestions,
 		&i.Status,
 		&i.ResubmissionLimit,
+		&i.Linear,
+		&i.MaxScore,
 		&i.Questions,
 		&i.SubjectID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.Linear,
-		&i.MaxScore,
 	)
 	return i, err
 }

@@ -16,7 +16,7 @@ const cancelSubscriptionAtPeriodEnd = `-- name: CancelSubscriptionAtPeriodEnd :o
 UPDATE subscriptions
 SET cancel_at_period_end = true, updated_at = now()
 WHERE id = $1
-RETURNING id, school_id, interval, status, start_date, expiry_date, base_amount, discount_amount, total_amount, voucher_id, management_included, created_at, updated_at, cancel_at_period_end, scheduled_downgrade_to_interval, scheduled_downgrade_items, type
+RETURNING id, school_id, tier, interval, status, type, base_amount, discount_amount, total_amount, currency, start_date, expiry_date, cancel_at_period_end, canceled_at, voucher_id, scheduled_downgrade_to_interval, scheduled_downgrade_items, created_at, updated_at
 `
 
 func (q *Queries) CancelSubscriptionAtPeriodEnd(ctx context.Context, id uuid.UUID) (Subscription, error) {
@@ -25,26 +25,83 @@ func (q *Queries) CancelSubscriptionAtPeriodEnd(ctx context.Context, id uuid.UUI
 	err := row.Scan(
 		&i.ID,
 		&i.SchoolID,
+		&i.Tier,
 		&i.Interval,
 		&i.Status,
-		&i.StartDate,
-		&i.ExpiryDate,
+		&i.Type,
 		&i.BaseAmount,
 		&i.DiscountAmount,
 		&i.TotalAmount,
-		&i.VoucherID,
-		&i.ManagementIncluded,
-		&i.CreatedAt,
-		&i.UpdatedAt,
+		&i.Currency,
+		&i.StartDate,
+		&i.ExpiryDate,
 		&i.CancelAtPeriodEnd,
+		&i.CanceledAt,
+		&i.VoucherID,
 		&i.ScheduledDowngradeToInterval,
 		&i.ScheduledDowngradeItems,
-		&i.Type,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const checkSchoolModuleAccess = `-- name: CheckSchoolModuleAccess :one
+SELECT exists (
+    SELECT 1 FROM subscriptions s
+    JOIN subscribed_items si ON s.id = si.subscription_id
+    JOIN modules m ON si.module_id = m.id
+    WHERE s.school_id = $1 
+    AND (s.status = 'active' OR s.status = 'trialing') 
+    AND s.expiry_date > now()
+    AND m.name = $2
+)
+`
+
+type CheckSchoolModuleAccessParams struct {
+	SchoolID uuid.UUID `json:"school_id"`
+	Name     string    `json:"name"`
+}
+
+func (q *Queries) CheckSchoolModuleAccess(ctx context.Context, arg CheckSchoolModuleAccessParams) (bool, error) {
+	row := q.db.QueryRow(ctx, checkSchoolModuleAccess, arg.SchoolID, arg.Name)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const createModule = `-- name: CreateModule :one
+INSERT INTO modules (
+    name,
+    description,
+    is_active
+) VALUES (
+    $1, $2, $3
+) RETURNING id, name, description, is_active, created_at, updated_at
+`
+
+type CreateModuleParams struct {
+	Name        string  `json:"name"`
+	Description *string `json:"description"`
+	IsActive    *bool   `json:"is_active"`
+}
+
+func (q *Queries) CreateModule(ctx context.Context, arg CreateModuleParams) (Module, error) {
+	row := q.db.QueryRow(ctx, createModule, arg.Name, arg.Description, arg.IsActive)
+	var i Module
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
 
 const createModulePricing = `-- name: CreateModulePricing :one
+
 INSERT INTO module_pricing (
     item_name,
     interval,
@@ -55,7 +112,7 @@ INSERT INTO module_pricing (
 DO UPDATE SET 
     amount = EXCLUDED.amount,
     updated_at = now()
-RETURNING id, item_name, interval, amount, created_at, updated_at, max_modules
+RETURNING id, item_name, interval, amount, max_modules, created_at, updated_at
 `
 
 type CreateModulePricingParams struct {
@@ -64,6 +121,7 @@ type CreateModulePricingParams struct {
 	Amount   pgtype.Numeric       `json:"amount"`
 }
 
+// Subscription Management Logic
 func (q *Queries) CreateModulePricing(ctx context.Context, arg CreateModulePricingParams) (ModulePricing, error) {
 	row := q.db.QueryRow(ctx, createModulePricing, arg.ItemName, arg.Interval, arg.Amount)
 	var i ModulePricing
@@ -72,9 +130,35 @@ func (q *Queries) CreateModulePricing(ctx context.Context, arg CreateModulePrici
 		&i.ItemName,
 		&i.Interval,
 		&i.Amount,
+		&i.MaxModules,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.MaxModules,
+	)
+	return i, err
+}
+
+const createSubscribedItem = `-- name: CreateSubscribedItem :one
+INSERT INTO subscribed_items (
+    subscription_id,
+    module_id
+) VALUES (
+    $1, $2
+) RETURNING id, subscription_id, module_id, created_at
+`
+
+type CreateSubscribedItemParams struct {
+	SubscriptionID uuid.UUID `json:"subscription_id"`
+	ModuleID       uuid.UUID `json:"module_id"`
+}
+
+func (q *Queries) CreateSubscribedItem(ctx context.Context, arg CreateSubscribedItemParams) (SubscribedItem, error) {
+	row := q.db.QueryRow(ctx, createSubscribedItem, arg.SubscriptionID, arg.ModuleID)
+	var i SubscribedItem
+	err := row.Scan(
+		&i.ID,
+		&i.SubscriptionID,
+		&i.ModuleID,
+		&i.CreatedAt,
 	)
 	return i, err
 }
@@ -90,23 +174,25 @@ INSERT INTO subscriptions (
     discount_amount,
     total_amount,
     voucher_id,
-    type
+    type,
+    tier
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10
-) RETURNING id, school_id, interval, status, start_date, expiry_date, base_amount, discount_amount, total_amount, voucher_id, management_included, created_at, updated_at, cancel_at_period_end, scheduled_downgrade_to_interval, scheduled_downgrade_items, type
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
+) RETURNING id, school_id, tier, interval, status, type, base_amount, discount_amount, total_amount, currency, start_date, expiry_date, cancel_at_period_end, canceled_at, voucher_id, scheduled_downgrade_to_interval, scheduled_downgrade_items, created_at, updated_at
 `
 
 type CreateSubscriptionParams struct {
-	SchoolID       uuid.UUID              `json:"school_id"`
-	Interval       SubscriptionInterval   `json:"interval"`
-	Status         NullSubscriptionStatus `json:"status"`
-	StartDate      pgtype.Timestamptz     `json:"start_date"`
-	ExpiryDate     pgtype.Timestamptz     `json:"expiry_date"`
-	BaseAmount     pgtype.Numeric         `json:"base_amount"`
-	DiscountAmount pgtype.Numeric         `json:"discount_amount"`
-	TotalAmount    pgtype.Numeric         `json:"total_amount"`
-	VoucherID      pgtype.UUID            `json:"voucher_id"`
-	Type           NullSubscriptionType   `json:"type"`
+	SchoolID       uuid.UUID            `json:"school_id"`
+	Interval       SubscriptionInterval `json:"interval"`
+	Status         SubscriptionStatus   `json:"status"`
+	StartDate      pgtype.Timestamptz   `json:"start_date"`
+	ExpiryDate     pgtype.Timestamptz   `json:"expiry_date"`
+	BaseAmount     pgtype.Numeric       `json:"base_amount"`
+	DiscountAmount pgtype.Numeric       `json:"discount_amount"`
+	TotalAmount    pgtype.Numeric       `json:"total_amount"`
+	VoucherID      pgtype.UUID          `json:"voucher_id"`
+	Type           NullSubscriptionType `json:"type"`
+	Tier           string               `json:"tier"`
 }
 
 func (q *Queries) CreateSubscription(ctx context.Context, arg CreateSubscriptionParams) (Subscription, error) {
@@ -121,55 +207,29 @@ func (q *Queries) CreateSubscription(ctx context.Context, arg CreateSubscription
 		arg.TotalAmount,
 		arg.VoucherID,
 		arg.Type,
+		arg.Tier,
 	)
 	var i Subscription
 	err := row.Scan(
 		&i.ID,
 		&i.SchoolID,
+		&i.Tier,
 		&i.Interval,
 		&i.Status,
-		&i.StartDate,
-		&i.ExpiryDate,
+		&i.Type,
 		&i.BaseAmount,
 		&i.DiscountAmount,
 		&i.TotalAmount,
-		&i.VoucherID,
-		&i.ManagementIncluded,
-		&i.CreatedAt,
-		&i.UpdatedAt,
+		&i.Currency,
+		&i.StartDate,
+		&i.ExpiryDate,
 		&i.CancelAtPeriodEnd,
+		&i.CanceledAt,
+		&i.VoucherID,
 		&i.ScheduledDowngradeToInterval,
 		&i.ScheduledDowngradeItems,
-		&i.Type,
-	)
-	return i, err
-}
-
-const createSubscriptionItem = `-- name: CreateSubscriptionItem :one
-INSERT INTO subscription_items (
-    subscription_id,
-    item_name,
-    amount
-) VALUES (
-    $1, $2, $3
-) RETURNING id, subscription_id, item_name, amount, created_at
-`
-
-type CreateSubscriptionItemParams struct {
-	SubscriptionID uuid.UUID      `json:"subscription_id"`
-	ItemName       string         `json:"item_name"`
-	Amount         pgtype.Numeric `json:"amount"`
-}
-
-func (q *Queries) CreateSubscriptionItem(ctx context.Context, arg CreateSubscriptionItemParams) (SubscriptionItem, error) {
-	row := q.db.QueryRow(ctx, createSubscriptionItem, arg.SubscriptionID, arg.ItemName, arg.Amount)
-	var i SubscriptionItem
-	err := row.Scan(
-		&i.ID,
-		&i.SubscriptionID,
-		&i.ItemName,
-		&i.Amount,
 		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -220,18 +280,18 @@ func (q *Queries) CreateVoucher(ctx context.Context, arg CreateVoucherParams) (V
 	return i, err
 }
 
-const deleteSubscriptionItems = `-- name: DeleteSubscriptionItems :exec
-DELETE FROM subscription_items
+const deleteSubscribedItemsBySubscription = `-- name: DeleteSubscribedItemsBySubscription :exec
+DELETE FROM subscribed_items
 WHERE subscription_id = $1
 `
 
-func (q *Queries) DeleteSubscriptionItems(ctx context.Context, subscriptionID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, deleteSubscriptionItems, subscriptionID)
+func (q *Queries) DeleteSubscribedItemsBySubscription(ctx context.Context, subscriptionID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteSubscribedItemsBySubscription, subscriptionID)
 	return err
 }
 
 const getActiveSubscriptionBySchool = `-- name: GetActiveSubscriptionBySchool :one
-SELECT id, school_id, interval, status, start_date, expiry_date, base_amount, discount_amount, total_amount, voucher_id, management_included, created_at, updated_at, cancel_at_period_end, scheduled_downgrade_to_interval, scheduled_downgrade_items, type FROM subscriptions
+SELECT id, school_id, tier, interval, status, type, base_amount, discount_amount, total_amount, currency, start_date, expiry_date, cancel_at_period_end, canceled_at, voucher_id, scheduled_downgrade_to_interval, scheduled_downgrade_items, created_at, updated_at FROM subscriptions
 WHERE school_id = $1 AND status = 'active' AND expiry_date > now()
 ORDER BY expiry_date DESC LIMIT 1
 `
@@ -242,27 +302,29 @@ func (q *Queries) GetActiveSubscriptionBySchool(ctx context.Context, schoolID uu
 	err := row.Scan(
 		&i.ID,
 		&i.SchoolID,
+		&i.Tier,
 		&i.Interval,
 		&i.Status,
-		&i.StartDate,
-		&i.ExpiryDate,
+		&i.Type,
 		&i.BaseAmount,
 		&i.DiscountAmount,
 		&i.TotalAmount,
-		&i.VoucherID,
-		&i.ManagementIncluded,
-		&i.CreatedAt,
-		&i.UpdatedAt,
+		&i.Currency,
+		&i.StartDate,
+		&i.ExpiryDate,
 		&i.CancelAtPeriodEnd,
+		&i.CanceledAt,
+		&i.VoucherID,
 		&i.ScheduledDowngradeToInterval,
 		&i.ScheduledDowngradeItems,
-		&i.Type,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
 
 const getActiveSubscriptionBySchoolForUpdate = `-- name: GetActiveSubscriptionBySchoolForUpdate :one
-SELECT id, school_id, interval, status, start_date, expiry_date, base_amount, discount_amount, total_amount, voucher_id, management_included, created_at, updated_at, cancel_at_period_end, scheduled_downgrade_to_interval, scheduled_downgrade_items, type FROM subscriptions
+SELECT id, school_id, tier, interval, status, type, base_amount, discount_amount, total_amount, currency, start_date, expiry_date, cancel_at_period_end, canceled_at, voucher_id, scheduled_downgrade_to_interval, scheduled_downgrade_items, created_at, updated_at FROM subscriptions
 WHERE school_id = $1 AND status = 'active' AND expiry_date > now()
 ORDER BY expiry_date DESC LIMIT 1
 FOR UPDATE
@@ -274,27 +336,29 @@ func (q *Queries) GetActiveSubscriptionBySchoolForUpdate(ctx context.Context, sc
 	err := row.Scan(
 		&i.ID,
 		&i.SchoolID,
+		&i.Tier,
 		&i.Interval,
 		&i.Status,
-		&i.StartDate,
-		&i.ExpiryDate,
+		&i.Type,
 		&i.BaseAmount,
 		&i.DiscountAmount,
 		&i.TotalAmount,
-		&i.VoucherID,
-		&i.ManagementIncluded,
-		&i.CreatedAt,
-		&i.UpdatedAt,
+		&i.Currency,
+		&i.StartDate,
+		&i.ExpiryDate,
 		&i.CancelAtPeriodEnd,
+		&i.CanceledAt,
+		&i.VoucherID,
 		&i.ScheduledDowngradeToInterval,
 		&i.ScheduledDowngradeItems,
-		&i.Type,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
 
 const getExpiringSubscriptions = `-- name: GetExpiringSubscriptions :many
-SELECT id, school_id, interval, status, start_date, expiry_date, base_amount, discount_amount, total_amount, voucher_id, management_included, created_at, updated_at, cancel_at_period_end, scheduled_downgrade_to_interval, scheduled_downgrade_items, type FROM subscriptions
+SELECT id, school_id, tier, interval, status, type, base_amount, discount_amount, total_amount, currency, start_date, expiry_date, cancel_at_period_end, canceled_at, voucher_id, scheduled_downgrade_to_interval, scheduled_downgrade_items, created_at, updated_at FROM subscriptions
 WHERE status = 'active' 
 AND expiry_date <= $1 
 AND (cancel_at_period_end = true OR scheduled_downgrade_to_interval IS NOT NULL)
@@ -312,21 +376,23 @@ func (q *Queries) GetExpiringSubscriptions(ctx context.Context, expiryDate pgtyp
 		if err := rows.Scan(
 			&i.ID,
 			&i.SchoolID,
+			&i.Tier,
 			&i.Interval,
 			&i.Status,
-			&i.StartDate,
-			&i.ExpiryDate,
+			&i.Type,
 			&i.BaseAmount,
 			&i.DiscountAmount,
 			&i.TotalAmount,
-			&i.VoucherID,
-			&i.ManagementIncluded,
-			&i.CreatedAt,
-			&i.UpdatedAt,
+			&i.Currency,
+			&i.StartDate,
+			&i.ExpiryDate,
 			&i.CancelAtPeriodEnd,
+			&i.CanceledAt,
+			&i.VoucherID,
 			&i.ScheduledDowngradeToInterval,
 			&i.ScheduledDowngradeItems,
-			&i.Type,
+			&i.CreatedAt,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -338,8 +404,27 @@ func (q *Queries) GetExpiringSubscriptions(ctx context.Context, expiryDate pgtyp
 	return items, nil
 }
 
+const getModuleByName = `-- name: GetModuleByName :one
+SELECT id, name, description, is_active, created_at, updated_at FROM modules
+WHERE name = $1 LIMIT 1
+`
+
+func (q *Queries) GetModuleByName(ctx context.Context, name string) (Module, error) {
+	row := q.db.QueryRow(ctx, getModuleByName, name)
+	var i Module
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getModulePricing = `-- name: GetModulePricing :one
-SELECT id, item_name, interval, amount, created_at, updated_at, max_modules FROM module_pricing
+SELECT id, item_name, interval, amount, max_modules, created_at, updated_at FROM module_pricing
 WHERE item_name = $1 AND interval = $2 LIMIT 1
 `
 
@@ -356,15 +441,15 @@ func (q *Queries) GetModulePricing(ctx context.Context, arg GetModulePricingPara
 		&i.ItemName,
 		&i.Interval,
 		&i.Amount,
+		&i.MaxModules,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.MaxModules,
 	)
 	return i, err
 }
 
 const getPastDueSubscriptions = `-- name: GetPastDueSubscriptions :many
-SELECT id, school_id, interval, status, start_date, expiry_date, base_amount, discount_amount, total_amount, voucher_id, management_included, created_at, updated_at, cancel_at_period_end, scheduled_downgrade_to_interval, scheduled_downgrade_items, type FROM subscriptions
+SELECT id, school_id, tier, interval, status, type, base_amount, discount_amount, total_amount, currency, start_date, expiry_date, cancel_at_period_end, canceled_at, voucher_id, scheduled_downgrade_to_interval, scheduled_downgrade_items, created_at, updated_at FROM subscriptions
 WHERE status = 'past_due'
 `
 
@@ -380,21 +465,66 @@ func (q *Queries) GetPastDueSubscriptions(ctx context.Context) ([]Subscription, 
 		if err := rows.Scan(
 			&i.ID,
 			&i.SchoolID,
+			&i.Tier,
 			&i.Interval,
 			&i.Status,
-			&i.StartDate,
-			&i.ExpiryDate,
+			&i.Type,
 			&i.BaseAmount,
 			&i.DiscountAmount,
 			&i.TotalAmount,
-			&i.VoucherID,
-			&i.ManagementIncluded,
-			&i.CreatedAt,
-			&i.UpdatedAt,
+			&i.Currency,
+			&i.StartDate,
+			&i.ExpiryDate,
 			&i.CancelAtPeriodEnd,
+			&i.CanceledAt,
+			&i.VoucherID,
 			&i.ScheduledDowngradeToInterval,
 			&i.ScheduledDowngradeItems,
-			&i.Type,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getSubscribedItems = `-- name: GetSubscribedItems :many
+SELECT si.id, si.subscription_id, si.module_id, si.created_at, m.name as module_name, m.description as module_description 
+FROM subscribed_items si
+JOIN modules m ON si.module_id = m.id
+WHERE si.subscription_id = $1
+`
+
+type GetSubscribedItemsRow struct {
+	ID                uuid.UUID          `json:"id"`
+	SubscriptionID    uuid.UUID          `json:"subscription_id"`
+	ModuleID          uuid.UUID          `json:"module_id"`
+	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+	ModuleName        string             `json:"module_name"`
+	ModuleDescription *string            `json:"module_description"`
+}
+
+func (q *Queries) GetSubscribedItems(ctx context.Context, subscriptionID uuid.UUID) ([]GetSubscribedItemsRow, error) {
+	rows, err := q.db.Query(ctx, getSubscribedItems, subscriptionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GetSubscribedItemsRow{}
+	for rows.Next() {
+		var i GetSubscribedItemsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SubscriptionID,
+			&i.ModuleID,
+			&i.CreatedAt,
+			&i.ModuleName,
+			&i.ModuleDescription,
 		); err != nil {
 			return nil, err
 		}
@@ -407,7 +537,7 @@ func (q *Queries) GetPastDueSubscriptions(ctx context.Context) ([]Subscription, 
 }
 
 const getSubscription = `-- name: GetSubscription :one
-SELECT id, school_id, interval, status, start_date, expiry_date, base_amount, discount_amount, total_amount, voucher_id, management_included, created_at, updated_at, cancel_at_period_end, scheduled_downgrade_to_interval, scheduled_downgrade_items, type FROM subscriptions
+SELECT id, school_id, tier, interval, status, type, base_amount, discount_amount, total_amount, currency, start_date, expiry_date, cancel_at_period_end, canceled_at, voucher_id, scheduled_downgrade_to_interval, scheduled_downgrade_items, created_at, updated_at FROM subscriptions
 WHERE id = $1 LIMIT 1
 `
 
@@ -417,54 +547,25 @@ func (q *Queries) GetSubscription(ctx context.Context, id uuid.UUID) (Subscripti
 	err := row.Scan(
 		&i.ID,
 		&i.SchoolID,
+		&i.Tier,
 		&i.Interval,
 		&i.Status,
-		&i.StartDate,
-		&i.ExpiryDate,
+		&i.Type,
 		&i.BaseAmount,
 		&i.DiscountAmount,
 		&i.TotalAmount,
-		&i.VoucherID,
-		&i.ManagementIncluded,
-		&i.CreatedAt,
-		&i.UpdatedAt,
+		&i.Currency,
+		&i.StartDate,
+		&i.ExpiryDate,
 		&i.CancelAtPeriodEnd,
+		&i.CanceledAt,
+		&i.VoucherID,
 		&i.ScheduledDowngradeToInterval,
 		&i.ScheduledDowngradeItems,
-		&i.Type,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
-}
-
-const getSubscriptionItems = `-- name: GetSubscriptionItems :many
-SELECT id, subscription_id, item_name, amount, created_at FROM subscription_items
-WHERE subscription_id = $1
-`
-
-func (q *Queries) GetSubscriptionItems(ctx context.Context, subscriptionID uuid.UUID) ([]SubscriptionItem, error) {
-	rows, err := q.db.Query(ctx, getSubscriptionItems, subscriptionID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []SubscriptionItem{}
-	for rows.Next() {
-		var i SubscriptionItem
-		if err := rows.Scan(
-			&i.ID,
-			&i.SubscriptionID,
-			&i.ItemName,
-			&i.Amount,
-			&i.CreatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const getVoucherByCode = `-- name: GetVoucherByCode :one
@@ -513,8 +614,29 @@ func (q *Queries) IncrementVoucherUses(ctx context.Context, id uuid.UUID) (Vouch
 	return i, err
 }
 
+const isManagementActiveForSchool = `-- name: IsManagementActiveForSchool :one
+SELECT exists (
+    SELECT 1 FROM subscriptions s
+    WHERE s.school_id = $1 
+    AND (s.status = 'active' OR s.status = 'trialing') 
+    AND s.expiry_date > now()
+    AND (
+        s.type = 'maintenance' 
+        OR (s.type = 'base' AND s.interval != 'one_time')
+    )
+)
+`
+
+// Check if school has an active maintenance subscription OR a non-one-time base subscription
+func (q *Queries) IsManagementActiveForSchool(ctx context.Context, schoolID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, isManagementActiveForSchool, schoolID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const listModulePricing = `-- name: ListModulePricing :many
-SELECT id, item_name, interval, amount, created_at, updated_at, max_modules FROM module_pricing
+SELECT id, item_name, interval, amount, max_modules, created_at, updated_at FROM module_pricing
 ORDER BY item_name, interval
 `
 
@@ -532,9 +654,41 @@ func (q *Queries) ListModulePricing(ctx context.Context) ([]ModulePricing, error
 			&i.ItemName,
 			&i.Interval,
 			&i.Amount,
+			&i.MaxModules,
 			&i.CreatedAt,
 			&i.UpdatedAt,
-			&i.MaxModules,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listModules = `-- name: ListModules :many
+SELECT id, name, description, is_active, created_at, updated_at FROM modules
+ORDER BY name
+`
+
+func (q *Queries) ListModules(ctx context.Context) ([]Module, error) {
+	rows, err := q.db.Query(ctx, listModules)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Module{}
+	for rows.Next() {
+		var i Module
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Description,
+			&i.IsActive,
+			&i.CreatedAt,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -547,7 +701,7 @@ func (q *Queries) ListModulePricing(ctx context.Context) ([]ModulePricing, error
 }
 
 const listSubscriptionsBySchool = `-- name: ListSubscriptionsBySchool :many
-SELECT id, school_id, interval, status, start_date, expiry_date, base_amount, discount_amount, total_amount, voucher_id, management_included, created_at, updated_at, cancel_at_period_end, scheduled_downgrade_to_interval, scheduled_downgrade_items, type FROM subscriptions
+SELECT id, school_id, tier, interval, status, type, base_amount, discount_amount, total_amount, currency, start_date, expiry_date, cancel_at_period_end, canceled_at, voucher_id, scheduled_downgrade_to_interval, scheduled_downgrade_items, created_at, updated_at FROM subscriptions
 WHERE school_id = $1
 ORDER BY created_at DESC
 `
@@ -564,21 +718,23 @@ func (q *Queries) ListSubscriptionsBySchool(ctx context.Context, schoolID uuid.U
 		if err := rows.Scan(
 			&i.ID,
 			&i.SchoolID,
+			&i.Tier,
 			&i.Interval,
 			&i.Status,
-			&i.StartDate,
-			&i.ExpiryDate,
+			&i.Type,
 			&i.BaseAmount,
 			&i.DiscountAmount,
 			&i.TotalAmount,
-			&i.VoucherID,
-			&i.ManagementIncluded,
-			&i.CreatedAt,
-			&i.UpdatedAt,
+			&i.Currency,
+			&i.StartDate,
+			&i.ExpiryDate,
 			&i.CancelAtPeriodEnd,
+			&i.CanceledAt,
+			&i.VoucherID,
 			&i.ScheduledDowngradeToInterval,
 			&i.ScheduledDowngradeItems,
-			&i.Type,
+			&i.CreatedAt,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -633,7 +789,7 @@ SET
     scheduled_downgrade_items = NULL,
     updated_at = now()
 WHERE id = $1
-RETURNING id, school_id, interval, status, start_date, expiry_date, base_amount, discount_amount, total_amount, voucher_id, management_included, created_at, updated_at, cancel_at_period_end, scheduled_downgrade_to_interval, scheduled_downgrade_items, type
+RETURNING id, school_id, tier, interval, status, type, base_amount, discount_amount, total_amount, currency, start_date, expiry_date, cancel_at_period_end, canceled_at, voucher_id, scheduled_downgrade_to_interval, scheduled_downgrade_items, created_at, updated_at
 `
 
 func (q *Queries) ReactivateSubscription(ctx context.Context, id uuid.UUID) (Subscription, error) {
@@ -642,21 +798,23 @@ func (q *Queries) ReactivateSubscription(ctx context.Context, id uuid.UUID) (Sub
 	err := row.Scan(
 		&i.ID,
 		&i.SchoolID,
+		&i.Tier,
 		&i.Interval,
 		&i.Status,
-		&i.StartDate,
-		&i.ExpiryDate,
+		&i.Type,
 		&i.BaseAmount,
 		&i.DiscountAmount,
 		&i.TotalAmount,
-		&i.VoucherID,
-		&i.ManagementIncluded,
-		&i.CreatedAt,
-		&i.UpdatedAt,
+		&i.Currency,
+		&i.StartDate,
+		&i.ExpiryDate,
 		&i.CancelAtPeriodEnd,
+		&i.CanceledAt,
+		&i.VoucherID,
 		&i.ScheduledDowngradeToInterval,
 		&i.ScheduledDowngradeItems,
-		&i.Type,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -668,7 +826,7 @@ SET
     scheduled_downgrade_items = $3,
     updated_at = now()
 WHERE id = $1
-RETURNING id, school_id, interval, status, start_date, expiry_date, base_amount, discount_amount, total_amount, voucher_id, management_included, created_at, updated_at, cancel_at_period_end, scheduled_downgrade_to_interval, scheduled_downgrade_items, type
+RETURNING id, school_id, tier, interval, status, type, base_amount, discount_amount, total_amount, currency, start_date, expiry_date, cancel_at_period_end, canceled_at, voucher_id, scheduled_downgrade_to_interval, scheduled_downgrade_items, created_at, updated_at
 `
 
 type ScheduleSubscriptionDowngradeParams struct {
@@ -683,56 +841,23 @@ func (q *Queries) ScheduleSubscriptionDowngrade(ctx context.Context, arg Schedul
 	err := row.Scan(
 		&i.ID,
 		&i.SchoolID,
+		&i.Tier,
 		&i.Interval,
 		&i.Status,
-		&i.StartDate,
-		&i.ExpiryDate,
+		&i.Type,
 		&i.BaseAmount,
 		&i.DiscountAmount,
 		&i.TotalAmount,
-		&i.VoucherID,
-		&i.ManagementIncluded,
-		&i.CreatedAt,
-		&i.UpdatedAt,
+		&i.Currency,
+		&i.StartDate,
+		&i.ExpiryDate,
 		&i.CancelAtPeriodEnd,
+		&i.CanceledAt,
+		&i.VoucherID,
 		&i.ScheduledDowngradeToInterval,
 		&i.ScheduledDowngradeItems,
-		&i.Type,
-	)
-	return i, err
-}
-
-const updateSchoolSubscriptionStatus = `-- name: UpdateSchoolSubscriptionStatus :one
-UPDATE schools
-SET 
-    subscription_active = COALESCE($1, subscription_active),
-    management_active = COALESCE($2, management_active),
-    updated_at = now()
-WHERE id = $3
-RETURNING id, name, address, email, phone, status, subscription_active, created_at, updated_at, management_active, currency
-`
-
-type UpdateSchoolSubscriptionStatusParams struct {
-	SubscriptionActive *bool     `json:"subscription_active"`
-	ManagementActive   *bool     `json:"management_active"`
-	ID                 uuid.UUID `json:"id"`
-}
-
-func (q *Queries) UpdateSchoolSubscriptionStatus(ctx context.Context, arg UpdateSchoolSubscriptionStatusParams) (School, error) {
-	row := q.db.QueryRow(ctx, updateSchoolSubscriptionStatus, arg.SubscriptionActive, arg.ManagementActive, arg.ID)
-	var i School
-	err := row.Scan(
-		&i.ID,
-		&i.Name,
-		&i.Address,
-		&i.Email,
-		&i.Phone,
-		&i.Status,
-		&i.SubscriptionActive,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.ManagementActive,
-		&i.Currency,
 	)
 	return i, err
 }
@@ -746,19 +871,21 @@ SET
     base_amount = $5,
     total_amount = $6,
     status = $7,
+    tier = $8,
     updated_at = now()
 WHERE id = $1
-RETURNING id, school_id, interval, status, start_date, expiry_date, base_amount, discount_amount, total_amount, voucher_id, management_included, created_at, updated_at, cancel_at_period_end, scheduled_downgrade_to_interval, scheduled_downgrade_items, type
+RETURNING id, school_id, tier, interval, status, type, base_amount, discount_amount, total_amount, currency, start_date, expiry_date, cancel_at_period_end, canceled_at, voucher_id, scheduled_downgrade_to_interval, scheduled_downgrade_items, created_at, updated_at
 `
 
 type UpdateSubscriptionParams struct {
-	ID          uuid.UUID              `json:"id"`
-	Interval    SubscriptionInterval   `json:"interval"`
-	StartDate   pgtype.Timestamptz     `json:"start_date"`
-	ExpiryDate  pgtype.Timestamptz     `json:"expiry_date"`
-	BaseAmount  pgtype.Numeric         `json:"base_amount"`
-	TotalAmount pgtype.Numeric         `json:"total_amount"`
-	Status      NullSubscriptionStatus `json:"status"`
+	ID          uuid.UUID            `json:"id"`
+	Interval    SubscriptionInterval `json:"interval"`
+	StartDate   pgtype.Timestamptz   `json:"start_date"`
+	ExpiryDate  pgtype.Timestamptz   `json:"expiry_date"`
+	BaseAmount  pgtype.Numeric       `json:"base_amount"`
+	TotalAmount pgtype.Numeric       `json:"total_amount"`
+	Status      SubscriptionStatus   `json:"status"`
+	Tier        string               `json:"tier"`
 }
 
 func (q *Queries) UpdateSubscription(ctx context.Context, arg UpdateSubscriptionParams) (Subscription, error) {
@@ -770,26 +897,29 @@ func (q *Queries) UpdateSubscription(ctx context.Context, arg UpdateSubscription
 		arg.BaseAmount,
 		arg.TotalAmount,
 		arg.Status,
+		arg.Tier,
 	)
 	var i Subscription
 	err := row.Scan(
 		&i.ID,
 		&i.SchoolID,
+		&i.Tier,
 		&i.Interval,
 		&i.Status,
-		&i.StartDate,
-		&i.ExpiryDate,
+		&i.Type,
 		&i.BaseAmount,
 		&i.DiscountAmount,
 		&i.TotalAmount,
-		&i.VoucherID,
-		&i.ManagementIncluded,
-		&i.CreatedAt,
-		&i.UpdatedAt,
+		&i.Currency,
+		&i.StartDate,
+		&i.ExpiryDate,
 		&i.CancelAtPeriodEnd,
+		&i.CanceledAt,
+		&i.VoucherID,
 		&i.ScheduledDowngradeToInterval,
 		&i.ScheduledDowngradeItems,
-		&i.Type,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -801,7 +931,7 @@ SET
     total_amount = $3,
     updated_at = now()
 WHERE id = $1
-RETURNING id, school_id, interval, status, start_date, expiry_date, base_amount, discount_amount, total_amount, voucher_id, management_included, created_at, updated_at, cancel_at_period_end, scheduled_downgrade_to_interval, scheduled_downgrade_items, type
+RETURNING id, school_id, tier, interval, status, type, base_amount, discount_amount, total_amount, currency, start_date, expiry_date, cancel_at_period_end, canceled_at, voucher_id, scheduled_downgrade_to_interval, scheduled_downgrade_items, created_at, updated_at
 `
 
 type UpdateSubscriptionAmountsParams struct {
@@ -816,21 +946,23 @@ func (q *Queries) UpdateSubscriptionAmounts(ctx context.Context, arg UpdateSubsc
 	err := row.Scan(
 		&i.ID,
 		&i.SchoolID,
+		&i.Tier,
 		&i.Interval,
 		&i.Status,
-		&i.StartDate,
-		&i.ExpiryDate,
+		&i.Type,
 		&i.BaseAmount,
 		&i.DiscountAmount,
 		&i.TotalAmount,
-		&i.VoucherID,
-		&i.ManagementIncluded,
-		&i.CreatedAt,
-		&i.UpdatedAt,
+		&i.Currency,
+		&i.StartDate,
+		&i.ExpiryDate,
 		&i.CancelAtPeriodEnd,
+		&i.CanceledAt,
+		&i.VoucherID,
 		&i.ScheduledDowngradeToInterval,
 		&i.ScheduledDowngradeItems,
-		&i.Type,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -839,12 +971,12 @@ const updateSubscriptionStatus = `-- name: UpdateSubscriptionStatus :one
 UPDATE subscriptions
 SET status = $2, updated_at = now()
 WHERE id = $1
-RETURNING id, school_id, interval, status, start_date, expiry_date, base_amount, discount_amount, total_amount, voucher_id, management_included, created_at, updated_at, cancel_at_period_end, scheduled_downgrade_to_interval, scheduled_downgrade_items, type
+RETURNING id, school_id, tier, interval, status, type, base_amount, discount_amount, total_amount, currency, start_date, expiry_date, cancel_at_period_end, canceled_at, voucher_id, scheduled_downgrade_to_interval, scheduled_downgrade_items, created_at, updated_at
 `
 
 type UpdateSubscriptionStatusParams struct {
-	ID     uuid.UUID              `json:"id"`
-	Status NullSubscriptionStatus `json:"status"`
+	ID     uuid.UUID          `json:"id"`
+	Status SubscriptionStatus `json:"status"`
 }
 
 func (q *Queries) UpdateSubscriptionStatus(ctx context.Context, arg UpdateSubscriptionStatusParams) (Subscription, error) {
@@ -853,21 +985,23 @@ func (q *Queries) UpdateSubscriptionStatus(ctx context.Context, arg UpdateSubscr
 	err := row.Scan(
 		&i.ID,
 		&i.SchoolID,
+		&i.Tier,
 		&i.Interval,
 		&i.Status,
-		&i.StartDate,
-		&i.ExpiryDate,
+		&i.Type,
 		&i.BaseAmount,
 		&i.DiscountAmount,
 		&i.TotalAmount,
-		&i.VoucherID,
-		&i.ManagementIncluded,
-		&i.CreatedAt,
-		&i.UpdatedAt,
+		&i.Currency,
+		&i.StartDate,
+		&i.ExpiryDate,
 		&i.CancelAtPeriodEnd,
+		&i.CanceledAt,
+		&i.VoucherID,
 		&i.ScheduledDowngradeToInterval,
 		&i.ScheduledDowngradeItems,
-		&i.Type,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }

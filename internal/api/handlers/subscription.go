@@ -241,3 +241,29 @@ func (h *SubscriptionHandler) ReactivateSubscription(c *gin.Context) {
 
 	util.SuccessResponse(c, http.StatusOK, "Subscription Reactivated", nil)
 }
+
+func (h *SubscriptionHandler) ListModules(c *gin.Context) {
+	res, err := h.service.ListModules(context.Background())
+	if err != nil {
+		util.InternalServerError(c, "Failed to fetch modules", err)
+		return
+	}
+	util.SuccessResponse(c, http.StatusOK, "Modules Fetched", res)
+}
+
+func (h *SubscriptionHandler) GetSchoolModules(c *gin.Context) {
+	schoolIDStr := c.Param("id")
+	schoolID, err := uuid.Parse(schoolIDStr)
+	if err != nil {
+		util.BadRequestError(c, "Invalid school ID", err)
+		return
+	}
+
+	res, err := h.service.GetSchoolModules(context.Background(), schoolID)
+	if err != nil {
+		util.InternalServerError(c, "Failed to fetch school modules", err)
+		return
+	}
+
+	util.SuccessResponse(c, http.StatusOK, "School Modules Fetched", res)
+}

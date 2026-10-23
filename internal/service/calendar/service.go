@@ -57,10 +57,10 @@ func (s *Service) GetEvents(ctx context.Context, params GetEventsParams) ([]Cale
 		return events, nil
 	}
 
-	subItems, _ := s.store.GetSubscriptionItems(ctx, activeSub.ID)
+	subItems, _ := s.store.GetSubscribedItems(ctx, activeSub.ID)
 	subscribedModules := make(map[string]bool)
 	for _, item := range subItems {
-		subscribedModules[item.ItemName] = true
+		subscribedModules[item.ModuleName] = true
 	}
 
 	// 3. Aggregate Module Events based on Role and Scope

@@ -22,7 +22,7 @@ INSERT INTO classes (
     school_id
 ) VALUES (
     $1, $2, $3, $4, $5, $6
-) RETURNING id, code, name, prefix, level, grade, created_at, updated_at, school_id
+) RETURNING id, school_id, code, name, prefix, level, grade, created_at, updated_at
 `
 
 type CreateClassParams struct {
@@ -46,6 +46,7 @@ func (q *Queries) CreateClass(ctx context.Context, arg CreateClassParams) (Class
 	var i Class
 	err := row.Scan(
 		&i.ID,
+		&i.SchoolID,
 		&i.Code,
 		&i.Name,
 		&i.Prefix,
@@ -53,13 +54,12 @@ func (q *Queries) CreateClass(ctx context.Context, arg CreateClassParams) (Class
 		&i.Grade,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.SchoolID,
 	)
 	return i, err
 }
 
 const deleteClass = `-- name: DeleteClass :one
-DELETE FROM classes WHERE id = $1 RETURNING id, code, name, prefix, level, grade, created_at, updated_at, school_id
+DELETE FROM classes WHERE id = $1 RETURNING id, school_id, code, name, prefix, level, grade, created_at, updated_at
 `
 
 func (q *Queries) DeleteClass(ctx context.Context, id uuid.UUID) (Class, error) {
@@ -67,6 +67,7 @@ func (q *Queries) DeleteClass(ctx context.Context, id uuid.UUID) (Class, error) 
 	var i Class
 	err := row.Scan(
 		&i.ID,
+		&i.SchoolID,
 		&i.Code,
 		&i.Name,
 		&i.Prefix,
@@ -74,13 +75,12 @@ func (q *Queries) DeleteClass(ctx context.Context, id uuid.UUID) (Class, error) 
 		&i.Grade,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.SchoolID,
 	)
 	return i, err
 }
 
 const getClassByCode = `-- name: GetClassByCode :one
-SELECT id, code, name, prefix, level, grade, created_at, updated_at, school_id FROM classes WHERE code = $1 LIMIT 1
+SELECT id, school_id, code, name, prefix, level, grade, created_at, updated_at FROM classes WHERE code = $1 LIMIT 1
 `
 
 func (q *Queries) GetClassByCode(ctx context.Context, code string) (Class, error) {
@@ -88,6 +88,7 @@ func (q *Queries) GetClassByCode(ctx context.Context, code string) (Class, error
 	var i Class
 	err := row.Scan(
 		&i.ID,
+		&i.SchoolID,
 		&i.Code,
 		&i.Name,
 		&i.Prefix,
@@ -95,13 +96,12 @@ func (q *Queries) GetClassByCode(ctx context.Context, code string) (Class, error
 		&i.Grade,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.SchoolID,
 	)
 	return i, err
 }
 
 const getClassByID = `-- name: GetClassByID :one
-SELECT id, code, name, prefix, level, grade, created_at, updated_at, school_id FROM classes WHERE id = $1 LIMIT 1
+SELECT id, school_id, code, name, prefix, level, grade, created_at, updated_at FROM classes WHERE id = $1 LIMIT 1
 `
 
 func (q *Queries) GetClassByID(ctx context.Context, id uuid.UUID) (Class, error) {
@@ -109,6 +109,7 @@ func (q *Queries) GetClassByID(ctx context.Context, id uuid.UUID) (Class, error)
 	var i Class
 	err := row.Scan(
 		&i.ID,
+		&i.SchoolID,
 		&i.Code,
 		&i.Name,
 		&i.Prefix,
@@ -116,13 +117,12 @@ func (q *Queries) GetClassByID(ctx context.Context, id uuid.UUID) (Class, error)
 		&i.Grade,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.SchoolID,
 	)
 	return i, err
 }
 
 const listClasses = `-- name: ListClasses :many
-SELECT id, code, name, prefix, level, grade, created_at, updated_at, school_id FROM classes ORDER BY grade, name
+SELECT id, school_id, code, name, prefix, level, grade, created_at, updated_at FROM classes ORDER BY grade, name
 `
 
 func (q *Queries) ListClasses(ctx context.Context) ([]Class, error) {
@@ -136,6 +136,7 @@ func (q *Queries) ListClasses(ctx context.Context) ([]Class, error) {
 		var i Class
 		if err := rows.Scan(
 			&i.ID,
+			&i.SchoolID,
 			&i.Code,
 			&i.Name,
 			&i.Prefix,
@@ -143,7 +144,6 @@ func (q *Queries) ListClasses(ctx context.Context) ([]Class, error) {
 			&i.Grade,
 			&i.CreatedAt,
 			&i.UpdatedAt,
-			&i.SchoolID,
 		); err != nil {
 			return nil, err
 		}
@@ -156,7 +156,7 @@ func (q *Queries) ListClasses(ctx context.Context) ([]Class, error) {
 }
 
 const listClassesBySchool = `-- name: ListClassesBySchool :many
-SELECT id, code, name, prefix, level, grade, created_at, updated_at, school_id FROM classes WHERE school_id = $1 ORDER BY grade, name
+SELECT id, school_id, code, name, prefix, level, grade, created_at, updated_at FROM classes WHERE school_id = $1 ORDER BY grade, name
 `
 
 func (q *Queries) ListClassesBySchool(ctx context.Context, schoolID pgtype.UUID) ([]Class, error) {
@@ -170,6 +170,7 @@ func (q *Queries) ListClassesBySchool(ctx context.Context, schoolID pgtype.UUID)
 		var i Class
 		if err := rows.Scan(
 			&i.ID,
+			&i.SchoolID,
 			&i.Code,
 			&i.Name,
 			&i.Prefix,
@@ -177,7 +178,6 @@ func (q *Queries) ListClassesBySchool(ctx context.Context, schoolID pgtype.UUID)
 			&i.Grade,
 			&i.CreatedAt,
 			&i.UpdatedAt,
-			&i.SchoolID,
 		); err != nil {
 			return nil, err
 		}
@@ -198,7 +198,7 @@ UPDATE classes SET
     grade = COALESCE($6, grade),
     updated_at = CURRENT_TIMESTAMP
 WHERE id = $1
-RETURNING id, code, name, prefix, level, grade, created_at, updated_at, school_id
+RETURNING id, school_id, code, name, prefix, level, grade, created_at, updated_at
 `
 
 type UpdateClassParams struct {
@@ -222,6 +222,7 @@ func (q *Queries) UpdateClass(ctx context.Context, arg UpdateClassParams) (Class
 	var i Class
 	err := row.Scan(
 		&i.ID,
+		&i.SchoolID,
 		&i.Code,
 		&i.Name,
 		&i.Prefix,
@@ -229,7 +230,6 @@ func (q *Queries) UpdateClass(ctx context.Context, arg UpdateClassParams) (Class
 		&i.Grade,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.SchoolID,
 	)
 	return i, err
 }

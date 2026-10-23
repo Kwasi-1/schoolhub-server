@@ -11,44 +11,6 @@ import (
 	"github.com/google/uuid"
 )
 
-const checkSchoolFeatureAccess = `-- name: CheckSchoolFeatureAccess :one
-SELECT exists (
-  SELECT 1 FROM school_features
-  WHERE school_id = $1 AND feature_name = $2 AND is_enabled = true
-)
-`
-
-type CheckSchoolFeatureAccessParams struct {
-	SchoolID    uuid.UUID `json:"school_id"`
-	FeatureName string    `json:"feature_name"`
-}
-
-func (q *Queries) CheckSchoolFeatureAccess(ctx context.Context, arg CheckSchoolFeatureAccessParams) (bool, error) {
-	row := q.db.QueryRow(ctx, checkSchoolFeatureAccess, arg.SchoolID, arg.FeatureName)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
-const checkSchoolModuleAccess = `-- name: CheckSchoolModuleAccess :one
-SELECT exists (
-  SELECT 1 FROM school_modules
-  WHERE school_id = $1 AND module_name = $2 AND is_enabled = true
-)
-`
-
-type CheckSchoolModuleAccessParams struct {
-	SchoolID   uuid.UUID `json:"school_id"`
-	ModuleName string    `json:"module_name"`
-}
-
-func (q *Queries) CheckSchoolModuleAccess(ctx context.Context, arg CheckSchoolModuleAccessParams) (bool, error) {
-	row := q.db.QueryRow(ctx, checkSchoolModuleAccess, arg.SchoolID, arg.ModuleName)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
 const countSchools = `-- name: CountSchools :one
 SELECT count(*) FROM schools
 `
@@ -61,29 +23,29 @@ func (q *Queries) CountSchools(ctx context.Context) (int64, error) {
 }
 
 const createSchool = `-- name: CreateSchool :one
+
 INSERT INTO schools (
   name,
   address,
   email,
   phone,
   status,
-  subscription_active,
   currency
 ) VALUES (
-  $1, $2, $3, $4, $5, $6, $7
-) RETURNING id, name, address, email, phone, status, subscription_active, created_at, updated_at, management_active, currency
+  $1, $2, $3, $4, $5, $6
+) RETURNING id, name, address, email, phone, status, currency, created_at, updated_at
 `
 
 type CreateSchoolParams struct {
-	Name               string         `json:"name"`
-	Address            *string        `json:"address"`
-	Email              *string        `json:"email"`
-	Phone              *string        `json:"phone"`
-	Status             NullStatusType `json:"status"`
-	SubscriptionActive *bool          `json:"subscription_active"`
-	Currency           *string        `json:"currency"`
+	Name     string         `json:"name"`
+	Address  *string        `json:"address"`
+	Email    *string        `json:"email"`
+	Phone    *string        `json:"phone"`
+	Status   NullStatusType `json:"status"`
+	Currency *string        `json:"currency"`
 }
 
+// Schools Management Logic
 func (q *Queries) CreateSchool(ctx context.Context, arg CreateSchoolParams) (School, error) {
 	row := q.db.QueryRow(ctx, createSchool,
 		arg.Name,
@@ -91,7 +53,6 @@ func (q *Queries) CreateSchool(ctx context.Context, arg CreateSchoolParams) (Sch
 		arg.Email,
 		arg.Phone,
 		arg.Status,
-		arg.SubscriptionActive,
 		arg.Currency,
 	)
 	var i School
@@ -102,86 +63,7 @@ func (q *Queries) CreateSchool(ctx context.Context, arg CreateSchoolParams) (Sch
 		&i.Email,
 		&i.Phone,
 		&i.Status,
-		&i.SubscriptionActive,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.ManagementActive,
 		&i.Currency,
-	)
-	return i, err
-}
-
-const createSchoolFeature = `-- name: CreateSchoolFeature :one
-INSERT INTO school_features (
-  school_id,
-  feature_name,
-  is_enabled,
-  config
-) VALUES (
-  $1, $2, $3, $4
-) ON CONFLICT (school_id, feature_name) 
-DO UPDATE SET 
-  is_enabled = EXCLUDED.is_enabled,
-  config = EXCLUDED.config,
-  updated_at = now()
-RETURNING id, school_id, feature_name, is_enabled, config, created_at, updated_at
-`
-
-type CreateSchoolFeatureParams struct {
-	SchoolID    uuid.UUID `json:"school_id"`
-	FeatureName string    `json:"feature_name"`
-	IsEnabled   *bool     `json:"is_enabled"`
-	Config      []byte    `json:"config"`
-}
-
-func (q *Queries) CreateSchoolFeature(ctx context.Context, arg CreateSchoolFeatureParams) (SchoolFeature, error) {
-	row := q.db.QueryRow(ctx, createSchoolFeature,
-		arg.SchoolID,
-		arg.FeatureName,
-		arg.IsEnabled,
-		arg.Config,
-	)
-	var i SchoolFeature
-	err := row.Scan(
-		&i.ID,
-		&i.SchoolID,
-		&i.FeatureName,
-		&i.IsEnabled,
-		&i.Config,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
-}
-
-const createSchoolModule = `-- name: CreateSchoolModule :one
-INSERT INTO school_modules (
-  school_id,
-  module_name,
-  is_enabled
-) VALUES (
-  $1, $2, $3
-) ON CONFLICT (school_id, module_name) 
-DO UPDATE SET 
-  is_enabled = EXCLUDED.is_enabled,
-  updated_at = now()
-RETURNING id, school_id, module_name, is_enabled, created_at, updated_at
-`
-
-type CreateSchoolModuleParams struct {
-	SchoolID   uuid.UUID `json:"school_id"`
-	ModuleName string    `json:"module_name"`
-	IsEnabled  *bool     `json:"is_enabled"`
-}
-
-func (q *Queries) CreateSchoolModule(ctx context.Context, arg CreateSchoolModuleParams) (SchoolModule, error) {
-	row := q.db.QueryRow(ctx, createSchoolModule, arg.SchoolID, arg.ModuleName, arg.IsEnabled)
-	var i SchoolModule
-	err := row.Scan(
-		&i.ID,
-		&i.SchoolID,
-		&i.ModuleName,
-		&i.IsEnabled,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -199,7 +81,7 @@ func (q *Queries) DeleteSchool(ctx context.Context, id uuid.UUID) error {
 }
 
 const getSchool = `-- name: GetSchool :one
-SELECT id, name, address, email, phone, status, subscription_active, created_at, updated_at, management_active, currency FROM schools
+SELECT id, name, address, email, phone, status, currency, created_at, updated_at FROM schools
 WHERE id = $1 LIMIT 1
 `
 
@@ -213,82 +95,15 @@ func (q *Queries) GetSchool(ctx context.Context, id uuid.UUID) (School, error) {
 		&i.Email,
 		&i.Phone,
 		&i.Status,
-		&i.SubscriptionActive,
+		&i.Currency,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.ManagementActive,
-		&i.Currency,
 	)
 	return i, err
 }
 
-const getSchoolFeatures = `-- name: GetSchoolFeatures :many
-SELECT id, school_id, feature_name, is_enabled, config, created_at, updated_at FROM school_features
-WHERE school_id = $1
-`
-
-func (q *Queries) GetSchoolFeatures(ctx context.Context, schoolID uuid.UUID) ([]SchoolFeature, error) {
-	rows, err := q.db.Query(ctx, getSchoolFeatures, schoolID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []SchoolFeature{}
-	for rows.Next() {
-		var i SchoolFeature
-		if err := rows.Scan(
-			&i.ID,
-			&i.SchoolID,
-			&i.FeatureName,
-			&i.IsEnabled,
-			&i.Config,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const getSchoolModules = `-- name: GetSchoolModules :many
-SELECT id, school_id, module_name, is_enabled, created_at, updated_at FROM school_modules
-WHERE school_id = $1
-`
-
-func (q *Queries) GetSchoolModules(ctx context.Context, schoolID uuid.UUID) ([]SchoolModule, error) {
-	rows, err := q.db.Query(ctx, getSchoolModules, schoolID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []SchoolModule{}
-	for rows.Next() {
-		var i SchoolModule
-		if err := rows.Scan(
-			&i.ID,
-			&i.SchoolID,
-			&i.ModuleName,
-			&i.IsEnabled,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listSchools = `-- name: ListSchools :many
-SELECT id, name, address, email, phone, status, subscription_active, created_at, updated_at, management_active, currency FROM schools
+SELECT id, name, address, email, phone, status, currency, created_at, updated_at FROM schools
 WHERE ($3::text IS NULL OR name ILIKE '%' || $3::text || '%')
 ORDER BY name
 LIMIT $1 OFFSET $2
@@ -316,11 +131,9 @@ func (q *Queries) ListSchools(ctx context.Context, arg ListSchoolsParams) ([]Sch
 			&i.Email,
 			&i.Phone,
 			&i.Status,
-			&i.SubscriptionActive,
+			&i.Currency,
 			&i.CreatedAt,
 			&i.UpdatedAt,
-			&i.ManagementActive,
-			&i.Currency,
 		); err != nil {
 			return nil, err
 		}
@@ -332,28 +145,6 @@ func (q *Queries) ListSchools(ctx context.Context, arg ListSchoolsParams) ([]Sch
 	return items, nil
 }
 
-const revokeAllSchoolFeatures = `-- name: RevokeAllSchoolFeatures :exec
-UPDATE school_features
-SET is_enabled = false, updated_at = now()
-WHERE school_id = $1
-`
-
-func (q *Queries) RevokeAllSchoolFeatures(ctx context.Context, schoolID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, revokeAllSchoolFeatures, schoolID)
-	return err
-}
-
-const revokeAllSchoolModules = `-- name: RevokeAllSchoolModules :exec
-UPDATE school_modules
-SET is_enabled = false, updated_at = now()
-WHERE school_id = $1
-`
-
-func (q *Queries) RevokeAllSchoolModules(ctx context.Context, schoolID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, revokeAllSchoolModules, schoolID)
-	return err
-}
-
 const updateSchool = `-- name: UpdateSchool :one
 UPDATE schools
 SET 
@@ -362,22 +153,20 @@ SET
   email = COALESCE($3, email),
   phone = COALESCE($4, phone),
   status = COALESCE($5, status),
-  subscription_active = COALESCE($6, subscription_active),
-  currency = COALESCE($7, currency),
+  currency = COALESCE($6, currency),
   updated_at = now()
-WHERE id = $8
-RETURNING id, name, address, email, phone, status, subscription_active, created_at, updated_at, management_active, currency
+WHERE id = $7
+RETURNING id, name, address, email, phone, status, currency, created_at, updated_at
 `
 
 type UpdateSchoolParams struct {
-	Name               *string        `json:"name"`
-	Address            *string        `json:"address"`
-	Email              *string        `json:"email"`
-	Phone              *string        `json:"phone"`
-	Status             NullStatusType `json:"status"`
-	SubscriptionActive *bool          `json:"subscription_active"`
-	Currency           *string        `json:"currency"`
-	ID                 uuid.UUID      `json:"id"`
+	Name     *string        `json:"name"`
+	Address  *string        `json:"address"`
+	Email    *string        `json:"email"`
+	Phone    *string        `json:"phone"`
+	Status   NullStatusType `json:"status"`
+	Currency *string        `json:"currency"`
+	ID       uuid.UUID      `json:"id"`
 }
 
 func (q *Queries) UpdateSchool(ctx context.Context, arg UpdateSchoolParams) (School, error) {
@@ -387,7 +176,6 @@ func (q *Queries) UpdateSchool(ctx context.Context, arg UpdateSchoolParams) (Sch
 		arg.Email,
 		arg.Phone,
 		arg.Status,
-		arg.SubscriptionActive,
 		arg.Currency,
 		arg.ID,
 	)
@@ -399,11 +187,9 @@ func (q *Queries) UpdateSchool(ctx context.Context, arg UpdateSchoolParams) (Sch
 		&i.Email,
 		&i.Phone,
 		&i.Status,
-		&i.SubscriptionActive,
+		&i.Currency,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.ManagementActive,
-		&i.Currency,
 	)
 	return i, err
 }

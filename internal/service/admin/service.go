@@ -2,7 +2,6 @@ package admin
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -54,6 +53,7 @@ func (s *Service) FetchDashboardInfo(ctx context.Context) (*DashboardResponse, e
 	users := make([]RecentUser, len(recentUsers))
 	for i, u := range recentUsers {
 		users[i] = RecentUser{
+			ID:        u.ID,
 			FirstName: u.FirstName,
 			LastName:  u.LastName,
 			Role:      interfaceToString(u.Role),
@@ -138,34 +138,16 @@ func (s *Service) createUserWithQuerier(ctx context.Context, q db.Querier, req C
 			// Admins are usually always allowed if the "admin" module is active
 		}
 
-		// Check active subscription items
-		sub, err := q.GetActiveSubscriptionBySchool(ctx, schoolID)
-		if err != nil {
-			return errors.New("school does not have an active subscription")
-		}
-
-		items, _ := q.GetSubscriptionItems(ctx, sub.ID)
-		isSubscribed := false
-		for _, item := range items {
-			if item.ItemName == moduleName {
-				isSubscribed = true
-				break
-			}
-		}
-
-		if !isSubscribed {
-			return fmt.Errorf("school does not have an active subscription for the %s module", moduleName)
-		}
-
+		// Validate module access for the role via subscription
 		hasAccess, err := q.CheckSchoolModuleAccess(ctx, db.CheckSchoolModuleAccessParams{
-			SchoolID:   schoolID,
-			ModuleName: moduleName,
+			SchoolID: schoolID,
+			Name:     moduleName,
 		})
 		if err != nil {
 			return err
 		}
 		if !hasAccess {
-			return fmt.Errorf("school has not enabled the %s module", moduleName)
+			return fmt.Errorf("school does not have an active subscription for the %s module", moduleName)
 		}
 
 	} else if req.SchoolID != "" {
@@ -315,22 +297,19 @@ func (s *Service) BulkCreateUsers(ctx context.Context, requests []CreateUserRequ
 	})
 }
 
-func (s *Service) FetchSchoolModules(ctx context.Context, schoolID uuid.UUID) ([]db.SchoolModule, error) {
-	modules, err := s.store.GetSchoolModules(ctx, schoolID)
-	if err != nil {
-		return nil, err
-	}
-
-	// Get active subscription to filter enabled modules
+func (s *Service) FetchSchoolModules(ctx context.Context, schoolID uuid.UUID) ([]string, error) {
 	sub, err := s.store.GetActiveSubscriptionBySchool(ctx, schoolID)
 	if err != nil {
-		// If no active subscription, return empty list (since system is strictly subscription-based)
-		return []db.SchoolModule{}, nil
+		return []string{}, nil
 	}
 
-	items, _ := s.store.GetSubscriptionItems(ctx, sub.ID)
+	items, _ := s.store.GetSubscribedItems(ctx, sub.ID)
+	modules := make([]string, len(items))
+	for i, it := range items {
+		modules[i] = it.ModuleName
+	}
 
-	return util.FilterModulesBySubscription(modules, items), nil
+	return modules, nil
 }
 
 func (s *Service) GetAllUsers(ctx context.Context, excludeUserID uuid.UUID, schoolID uuid.NullUUID) ([]UserResponse, error) {
@@ -1601,42 +1580,11 @@ func (s *Service) ListFeeStructures(ctx context.Context, schoolID uuid.UUID) ([]
 // ==================== Attendance Settings ====================
 
 func (s *Service) GetAttendanceSettings(ctx context.Context, schoolID uuid.UUID) (*AttendanceSettings, error) {
-	features, err := s.store.GetSchoolFeatures(ctx, schoolID)
-	if err != nil {
-		return nil, err
-	}
-
-	for _, f := range features {
-		if f.FeatureName == "attendance" {
-			if f.Config == nil {
-				return &AttendanceSettings{Mode: "subject"}, nil
-			}
-
-			var settings AttendanceSettings
-			err := json.Unmarshal(f.Config, &settings)
-			if err != nil {
-				return &AttendanceSettings{Mode: "subject"}, nil
-			}
-			return &settings, nil
-		}
-	}
-
+	// Fallback to default 'subject' mode.
 	return &AttendanceSettings{Mode: "subject"}, nil
 }
 
 func (s *Service) UpdateAttendanceSettings(ctx context.Context, schoolID uuid.UUID, req UpdateAttendanceSettingsRequest) error {
-	config, err := json.Marshal(req)
-	if err != nil {
-		return err
-	}
-
-	isEnabled := true
-	_, err = s.store.CreateSchoolFeature(ctx, db.CreateSchoolFeatureParams{
-		SchoolID:    schoolID,
-		FeatureName: "attendance",
-		IsEnabled:   &isEnabled,
-		Config:      config,
-	})
-
-	return err
+	// Logic temporarily disabled until new module configuration layer is implemented.
+	return nil
 }

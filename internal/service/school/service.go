@@ -6,7 +6,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	db "github.com/mhilson/scholarhub-backend/db/sqlc"
-	"github.com/mhilson/scholarhub-backend/internal/util"
 )
 
 type Service struct {
@@ -21,24 +20,13 @@ func NewService(store *db.Store) *Service {
 
 func (s *Service) CreateSchool(ctx context.Context, req CreateSchoolRequest) (db.School, error) {
 	arg := db.CreateSchoolParams{
-		Name:               req.Name,
-		Address:            &req.Address,
-		Email:              &req.Email,
-		Phone:              &req.Phone,
-		Status:             db.NullStatusType{StatusType: db.StatusTypeActive, Valid: true},
-		SubscriptionActive: &req.SubscriptionActive,
+		Name:     req.Name,
+		Address:  &req.Address,
+		Email:    &req.Email,
+		Phone:    &req.Phone,
+		Status:   db.NullStatusType{StatusType: db.StatusTypeActive, Valid: true},
+		Currency: &req.Currency,
 	}
-
-	// Fix nullable handling: CreateSchoolParams takes *string directly for nullable fields based on sqlc.yaml overrides?
-	// Wait, let's check generated code again.
-	// CreateSchoolParams:
-	// Address *string `json:"address"`
-	// So passing &req.Address is correct if req.Address is string.
-	// But req.Address is string, so &req.Address points to the string.
-	// However, if req.Address is empty string "", do we want NULL?
-	// The previous code used sql.NullString.
-	// The generated code uses *string.
-	// If we want NULL, we should pass nil.
 
 	var addressPtr *string
 	if req.Address != "" {
@@ -55,9 +43,6 @@ func (s *Service) CreateSchool(ctx context.Context, req CreateSchoolRequest) (db
 		phonePtr = &req.Phone
 	}
 
-	// Actually the arg construction needs to be correct.
-	// Let's rewrite strictly.
-
 	arg.Address = addressPtr
 	arg.Email = emailPtr
 	arg.Phone = phonePtr
@@ -71,22 +56,23 @@ func (s *Service) GetSchool(ctx context.Context, id uuid.UUID) (SchoolResponse, 
 		return SchoolResponse{}, err
 	}
 
-	modules, err := s.store.GetSchoolModules(ctx, id)
-	if err != nil {
-		return SchoolResponse{}, err
-	}
-
-	// Get active subscription to filter enabled modules
-	var filteredModules []db.SchoolModule = []db.SchoolModule{}
+	// 1. Get Active Subscription to derive status and modules
 	sub, err := s.store.GetActiveSubscriptionBySchool(ctx, id)
-	if err == nil {
-		items, _ := s.store.GetSubscriptionItems(ctx, sub.ID)
-		filteredModules = util.FilterModulesBySubscription(modules, items)
-	}
+	var activeModules []string = []string{}
+	var subActive bool = false
+	var managementActive bool = false
 
-	features, err := s.store.GetSchoolFeatures(ctx, id)
-	if err != nil {
-		return SchoolResponse{}, err
+	if err == nil {
+		subActive = true
+		// Check Management status
+		isMgmt, _ := s.store.IsManagementActiveForSchool(ctx, id)
+		managementActive = isMgmt
+
+		// Get active modules
+		items, _ := s.store.GetSubscribedItems(ctx, sub.ID)
+		for _, it := range items {
+			activeModules = append(activeModules, it.ModuleName)
+		}
 	}
 
 	// Handle nullable fields for response
@@ -105,11 +91,6 @@ func (s *Service) GetSchool(ctx context.Context, id uuid.UUID) (SchoolResponse, 
 		phoneStr = school.Phone
 	}
 
-	var subActive bool
-	if school.SubscriptionActive != nil {
-		subActive = *school.SubscriptionActive
-	}
-
 	return SchoolResponse{
 		ID:                 school.ID,
 		Name:               school.Name,
@@ -118,10 +99,10 @@ func (s *Service) GetSchool(ctx context.Context, id uuid.UUID) (SchoolResponse, 
 		Phone:              phoneStr,
 		Status:             string(school.Status.StatusType),
 		SubscriptionActive: subActive,
+		ManagementActive:   managementActive,
 		CreatedAt:          school.CreatedAt.Time,
 		UpdatedAt:          school.UpdatedAt.Time,
-		Modules:            filteredModules,
-		Features:           features,
+		ActiveModules:      activeModules,
 	}, nil
 }
 
@@ -138,20 +119,19 @@ func (s *Service) ListSchools(ctx context.Context, limit, offset int32, search *
 
 	response := make([]SchoolResponse, len(schools))
 	for i, school := range schools {
-		var filteredModules []db.SchoolModule = []db.SchoolModule{}
-		modules, err := s.store.GetSchoolModules(ctx, school.ID)
-		if err == nil {
-			// Filter modules by active subscription
-			sub, errSub := s.store.GetActiveSubscriptionBySchool(ctx, school.ID)
-			if errSub == nil {
-				items, _ := s.store.GetSubscriptionItems(ctx, sub.ID)
-				filteredModules = util.FilterModulesBySubscription(modules, items)
-			}
-		}
+		sub, errSub := s.store.GetActiveSubscriptionBySchool(ctx, school.ID)
+		var activeModules []string = []string{}
+		var subActive bool = false
+		var managementActive bool = false
 
-		features, err := s.store.GetSchoolFeatures(ctx, school.ID)
-		if err != nil {
-			features = []db.SchoolFeature{}
+		if errSub == nil {
+			subActive = true
+			isMgmt, _ := s.store.IsManagementActiveForSchool(ctx, school.ID)
+			managementActive = isMgmt
+			items, _ := s.store.GetSubscribedItems(ctx, sub.ID)
+			for _, it := range items {
+				activeModules = append(activeModules, it.ModuleName)
+			}
 		}
 
 		var addressStr *string
@@ -167,11 +147,6 @@ func (s *Service) ListSchools(ctx context.Context, limit, offset int32, search *
 		var phoneStr *string
 		if school.Phone != nil {
 			phoneStr = school.Phone
-		}
-
-		var subActive bool
-		if school.SubscriptionActive != nil {
-			subActive = *school.SubscriptionActive
 		}
 
 		// Fetch admins for the school
@@ -202,10 +177,10 @@ func (s *Service) ListSchools(ctx context.Context, limit, offset int32, search *
 			Phone:              phoneStr,
 			Status:             string(school.Status.StatusType),
 			SubscriptionActive: subActive,
+			ManagementActive:   managementActive,
 			CreatedAt:          school.CreatedAt.Time,
 			UpdatedAt:          school.UpdatedAt.Time,
-			Modules:            filteredModules,
-			Features:           features,
+			ActiveModules:      activeModules,
 			Admins:             schoolAdmins,
 		}
 	}
@@ -233,28 +208,9 @@ func (s *Service) UpdateSchool(ctx context.Context, id uuid.UUID, req UpdateScho
 	if req.Status != nil {
 		arg.Status = db.NullStatusType{StatusType: db.StatusType(*req.Status), Valid: true}
 	}
-	if req.SubscriptionActive != nil {
-		arg.SubscriptionActive = req.SubscriptionActive
+	if req.Currency != nil {
+		arg.Currency = req.Currency
 	}
 
 	return s.store.UpdateSchool(ctx, arg)
-}
-
-func (s *Service) UpdateModule(ctx context.Context, schoolID uuid.UUID, req UpdateModuleRequest) (db.SchoolModule, error) {
-	arg := db.CreateSchoolModuleParams{
-		SchoolID:   schoolID,
-		ModuleName: req.ModuleName,
-		IsEnabled:  &req.IsEnabled,
-	}
-	return s.store.CreateSchoolModule(ctx, arg)
-}
-
-func (s *Service) UpdateFeature(ctx context.Context, schoolID uuid.UUID, req UpdateFeatureRequest) (db.SchoolFeature, error) {
-	arg := db.CreateSchoolFeatureParams{
-		SchoolID:    schoolID,
-		FeatureName: req.FeatureName,
-		IsEnabled:   &req.IsEnabled,
-		Config:      req.Config,
-	}
-	return s.store.CreateSchoolFeature(ctx, arg)
 }

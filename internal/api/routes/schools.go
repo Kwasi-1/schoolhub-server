@@ -10,6 +10,4 @@ func SetupSchoolRoutes(router *gin.RouterGroup, handler *handlers.SchoolsHandler
 	router.GET("", handler.ListSchools)
 	router.GET("/:id", handler.GetSchool)
 	router.PUT("/:id", handler.UpdateSchool)
-	router.POST("/:id/modules", handler.UpdateSchoolModule)
-	router.POST("/:id/features", handler.UpdateSchoolFeature)
 }

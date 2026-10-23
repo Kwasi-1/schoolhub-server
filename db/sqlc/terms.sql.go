@@ -21,7 +21,7 @@ INSERT INTO terms (
     is_active
 ) VALUES (
     $1, $2, $3, $4, $5
-) RETURNING id, name, academic_year_id, start_date, end_date, is_active, created_at, updated_at, school_id
+) RETURNING id, school_id, name, academic_year_id, start_date, end_date, is_active, created_at, updated_at
 `
 
 type CreateTermParams struct {
@@ -43,6 +43,7 @@ func (q *Queries) CreateTerm(ctx context.Context, arg CreateTermParams) (Term, e
 	var i Term
 	err := row.Scan(
 		&i.ID,
+		&i.SchoolID,
 		&i.Name,
 		&i.AcademicYearID,
 		&i.StartDate,
@@ -50,13 +51,12 @@ func (q *Queries) CreateTerm(ctx context.Context, arg CreateTermParams) (Term, e
 		&i.IsActive,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.SchoolID,
 	)
 	return i, err
 }
 
 const deleteTerm = `-- name: DeleteTerm :one
-DELETE FROM terms WHERE id = $1 RETURNING id, name, academic_year_id, start_date, end_date, is_active, created_at, updated_at, school_id
+DELETE FROM terms WHERE id = $1 RETURNING id, school_id, name, academic_year_id, start_date, end_date, is_active, created_at, updated_at
 `
 
 func (q *Queries) DeleteTerm(ctx context.Context, id uuid.UUID) (Term, error) {
@@ -64,6 +64,7 @@ func (q *Queries) DeleteTerm(ctx context.Context, id uuid.UUID) (Term, error) {
 	var i Term
 	err := row.Scan(
 		&i.ID,
+		&i.SchoolID,
 		&i.Name,
 		&i.AcademicYearID,
 		&i.StartDate,
@@ -71,13 +72,12 @@ func (q *Queries) DeleteTerm(ctx context.Context, id uuid.UUID) (Term, error) {
 		&i.IsActive,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.SchoolID,
 	)
 	return i, err
 }
 
 const getActiveTerm = `-- name: GetActiveTerm :one
-SELECT id, name, academic_year_id, start_date, end_date, is_active, created_at, updated_at, school_id FROM terms WHERE is_active = true LIMIT 1
+SELECT id, school_id, name, academic_year_id, start_date, end_date, is_active, created_at, updated_at FROM terms WHERE is_active = true LIMIT 1
 `
 
 func (q *Queries) GetActiveTerm(ctx context.Context) (Term, error) {
@@ -85,6 +85,7 @@ func (q *Queries) GetActiveTerm(ctx context.Context) (Term, error) {
 	var i Term
 	err := row.Scan(
 		&i.ID,
+		&i.SchoolID,
 		&i.Name,
 		&i.AcademicYearID,
 		&i.StartDate,
@@ -92,13 +93,12 @@ func (q *Queries) GetActiveTerm(ctx context.Context) (Term, error) {
 		&i.IsActive,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.SchoolID,
 	)
 	return i, err
 }
 
 const getTermByID = `-- name: GetTermByID :one
-SELECT id, name, academic_year_id, start_date, end_date, is_active, created_at, updated_at, school_id FROM terms WHERE id = $1 LIMIT 1
+SELECT id, school_id, name, academic_year_id, start_date, end_date, is_active, created_at, updated_at FROM terms WHERE id = $1 LIMIT 1
 `
 
 func (q *Queries) GetTermByID(ctx context.Context, id uuid.UUID) (Term, error) {
@@ -106,6 +106,7 @@ func (q *Queries) GetTermByID(ctx context.Context, id uuid.UUID) (Term, error) {
 	var i Term
 	err := row.Scan(
 		&i.ID,
+		&i.SchoolID,
 		&i.Name,
 		&i.AcademicYearID,
 		&i.StartDate,
@@ -113,14 +114,13 @@ func (q *Queries) GetTermByID(ctx context.Context, id uuid.UUID) (Term, error) {
 		&i.IsActive,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.SchoolID,
 	)
 	return i, err
 }
 
 const getTermWithAcademicYear = `-- name: GetTermWithAcademicYear :one
 SELECT
-    t.id, t.name, t.academic_year_id, t.start_date, t.end_date, t.is_active, t.created_at, t.updated_at, t.school_id,
+    t.id, t.school_id, t.name, t.academic_year_id, t.start_date, t.end_date, t.is_active, t.created_at, t.updated_at,
     ay.name as academic_year_name,
     ay.start_date as ay_start_date,
     ay.end_date as ay_end_date
@@ -131,6 +131,7 @@ WHERE t.id = $1
 
 type GetTermWithAcademicYearRow struct {
 	ID               uuid.UUID          `json:"id"`
+	SchoolID         pgtype.UUID        `json:"school_id"`
 	Name             string             `json:"name"`
 	AcademicYearID   uuid.UUID          `json:"academic_year_id"`
 	StartDate        pgtype.Date        `json:"start_date"`
@@ -138,7 +139,6 @@ type GetTermWithAcademicYearRow struct {
 	IsActive         *bool              `json:"is_active"`
 	CreatedAt        pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
-	SchoolID         pgtype.UUID        `json:"school_id"`
 	AcademicYearName string             `json:"academic_year_name"`
 	AyStartDate      pgtype.Date        `json:"ay_start_date"`
 	AyEndDate        pgtype.Date        `json:"ay_end_date"`
@@ -149,6 +149,7 @@ func (q *Queries) GetTermWithAcademicYear(ctx context.Context, id uuid.UUID) (Ge
 	var i GetTermWithAcademicYearRow
 	err := row.Scan(
 		&i.ID,
+		&i.SchoolID,
 		&i.Name,
 		&i.AcademicYearID,
 		&i.StartDate,
@@ -156,7 +157,6 @@ func (q *Queries) GetTermWithAcademicYear(ctx context.Context, id uuid.UUID) (Ge
 		&i.IsActive,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.SchoolID,
 		&i.AcademicYearName,
 		&i.AyStartDate,
 		&i.AyEndDate,
@@ -165,7 +165,7 @@ func (q *Queries) GetTermWithAcademicYear(ctx context.Context, id uuid.UUID) (Ge
 }
 
 const listTerms = `-- name: ListTerms :many
-SELECT id, name, academic_year_id, start_date, end_date, is_active, created_at, updated_at, school_id FROM terms ORDER BY start_date DESC
+SELECT id, school_id, name, academic_year_id, start_date, end_date, is_active, created_at, updated_at FROM terms ORDER BY start_date DESC
 `
 
 func (q *Queries) ListTerms(ctx context.Context) ([]Term, error) {
@@ -179,6 +179,7 @@ func (q *Queries) ListTerms(ctx context.Context) ([]Term, error) {
 		var i Term
 		if err := rows.Scan(
 			&i.ID,
+			&i.SchoolID,
 			&i.Name,
 			&i.AcademicYearID,
 			&i.StartDate,
@@ -186,7 +187,6 @@ func (q *Queries) ListTerms(ctx context.Context) ([]Term, error) {
 			&i.IsActive,
 			&i.CreatedAt,
 			&i.UpdatedAt,
-			&i.SchoolID,
 		); err != nil {
 			return nil, err
 		}
@@ -199,7 +199,7 @@ func (q *Queries) ListTerms(ctx context.Context) ([]Term, error) {
 }
 
 const listTermsByAcademicYear = `-- name: ListTermsByAcademicYear :many
-SELECT id, name, academic_year_id, start_date, end_date, is_active, created_at, updated_at, school_id FROM terms WHERE academic_year_id = $1 ORDER BY start_date
+SELECT id, school_id, name, academic_year_id, start_date, end_date, is_active, created_at, updated_at FROM terms WHERE academic_year_id = $1 ORDER BY start_date
 `
 
 func (q *Queries) ListTermsByAcademicYear(ctx context.Context, academicYearID uuid.UUID) ([]Term, error) {
@@ -213,6 +213,7 @@ func (q *Queries) ListTermsByAcademicYear(ctx context.Context, academicYearID uu
 		var i Term
 		if err := rows.Scan(
 			&i.ID,
+			&i.SchoolID,
 			&i.Name,
 			&i.AcademicYearID,
 			&i.StartDate,
@@ -220,7 +221,6 @@ func (q *Queries) ListTermsByAcademicYear(ctx context.Context, academicYearID uu
 			&i.IsActive,
 			&i.CreatedAt,
 			&i.UpdatedAt,
-			&i.SchoolID,
 		); err != nil {
 			return nil, err
 		}
@@ -249,7 +249,7 @@ UPDATE terms SET
     is_active = COALESCE($5, is_active),
     updated_at = CURRENT_TIMESTAMP
 WHERE id = $1
-RETURNING id, name, academic_year_id, start_date, end_date, is_active, created_at, updated_at, school_id
+RETURNING id, school_id, name, academic_year_id, start_date, end_date, is_active, created_at, updated_at
 `
 
 type UpdateTermParams struct {
@@ -271,6 +271,7 @@ func (q *Queries) UpdateTerm(ctx context.Context, arg UpdateTermParams) (Term, e
 	var i Term
 	err := row.Scan(
 		&i.ID,
+		&i.SchoolID,
 		&i.Name,
 		&i.AcademicYearID,
 		&i.StartDate,
@@ -278,7 +279,6 @@ func (q *Queries) UpdateTerm(ctx context.Context, arg UpdateTermParams) (Term, e
 		&i.IsActive,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.SchoolID,
 	)
 	return i, err
 }

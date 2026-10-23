@@ -2,18 +2,52 @@
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 -- Create Enums (Postgres Types)
--- Create Enums (Postgres Types)
-CREATE TYPE user_role AS ENUM ('admin', 'teacher', 'student', 'parent', 'super_admin');
-CREATE TYPE status_type AS ENUM ('active', 'blocked', 'pending');
+CREATE TYPE user_role AS ENUM ('admin', 'teacher', 'student', 'parent', 'super_admin', 'secretary', 'it_support', 'accountant', 'librarian');
+CREATE TYPE status_type AS ENUM ('active', 'blocked', 'pending', 'approved', 'rejected');
 CREATE TYPE gender_type AS ENUM ('male', 'female');
 CREATE TYPE assignment_status AS ENUM ('published', 'draft', 'graded');
 CREATE TYPE question_type AS ENUM ('multiple_choice', 'true_false', 'multiple_answers', 'essay');
 CREATE TYPE submission_status AS ENUM ('submitted', 'graded', 'not_submitted', 'draft', 'late');
 CREATE TYPE resource_type AS ENUM ('video', 'document', 'link');
+CREATE TYPE operation_status AS ENUM ('pending', 'approved', 'rejected');
+CREATE TYPE subscription_interval AS ENUM ('monthly', '3_months', '5_months', '6_months', 'yearly', '2_years', '3_years', '5_years', '10_years', 'one_time');
+CREATE TYPE subscription_status AS ENUM ('active', 'expired', 'cancelled', 'pending', 'trialing', 'past_due', 'canceling', 'paused');
+CREATE TYPE subscription_type AS ENUM ('base', 'maintenance');
+CREATE TYPE payment_method_type AS ENUM ('cash', 'bank_transfer', 'mobile_money', 'online', 'check', 'scholarship');
+CREATE TYPE payment_status_type AS ENUM ('pending', 'completed', 'failed', 'refunded');
+CREATE TYPE fee_structure_type AS ENUM ('tuition', 'exam', 'transport', 'activity', 'other');
+CREATE TYPE fee_adjustment_type AS ENUM ('discount', 'waiver', 'adjustment', 'exemption', 'scholarship', 'correction');
+CREATE TYPE grading_component_type AS ENUM ('examination', 'class_work', 'assignments', 'quizzes', 'in_app_assignments', 'in_app_quizzes', 'attendance', 'mid_term', 'project', 'attendance_in_app', 'attendance_manual', 'other');
+CREATE TYPE report_card_status AS ENUM ('draft', 'published');
+CREATE TYPE attendance_status AS ENUM ('present', 'absent', 'late', 'excused');
+
+-- Schools Table
+CREATE TABLE IF NOT EXISTS schools (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    name VARCHAR(255) NOT NULL,
+    address TEXT,
+    email VARCHAR(255),
+    phone VARCHAR(50),
+    status status_type DEFAULT 'active',
+    currency VARCHAR(10) DEFAULT 'GHS',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Global Modules Registry
+CREATE TABLE IF NOT EXISTS modules (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    name VARCHAR(50) UNIQUE NOT NULL, -- e.g., 'grading', 'attendance', 'fees'
+    description TEXT,
+    is_active BOOLEAN DEFAULT true,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
 
 -- Users Table
 CREATE TABLE IF NOT EXISTS users (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    school_id UUID REFERENCES schools(id) ON DELETE CASCADE,
     first_name VARCHAR(255) NOT NULL,
     last_name VARCHAR(255) NOT NULL,
     email VARCHAR(255) UNIQUE,
@@ -23,215 +57,107 @@ CREATE TABLE IF NOT EXISTS users (
     status status_type DEFAULT 'pending',
     phone TEXT[] NOT NULL,
     custom_id VARCHAR(50),
+    locked_until TIMESTAMP WITH TIME ZONE,
+    failed_login_attempts INT DEFAULT 0,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
--- Academic Years Table
-CREATE TABLE IF NOT EXISTS academic_years (
+-- Vouchers for discounts
+CREATE TABLE IF NOT EXISTS vouchers (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    name VARCHAR(255) NOT NULL,
-    start_date DATE NOT NULL,
-    end_date DATE NOT NULL,
-    is_active BOOLEAN DEFAULT false,
+    code VARCHAR(50) UNIQUE NOT NULL,
+    discount_percentage DECIMAL(5, 2), -- e.g., 10.00 for 10%
+    discount_amount DECIMAL(12, 2),    -- Fixed amount discount
+    max_uses INTEGER,
+    used_count INTEGER DEFAULT 0,
+    expires_at TIMESTAMP WITH TIME ZONE,
+    is_active BOOLEAN DEFAULT true,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Subscriptions Table
+CREATE TABLE IF NOT EXISTS subscriptions (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    school_id UUID NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+    tier VARCHAR(50) NOT NULL DEFAULT 'standard',
+    interval subscription_interval NOT NULL,
+    status subscription_status NOT NULL,
+    type subscription_type DEFAULT 'base',
+    base_amount DECIMAL(10, 2) NOT NULL DEFAULT 0,
+    discount_amount DECIMAL(10, 2) NOT NULL DEFAULT 0,
+    total_amount DECIMAL(10, 2) NOT NULL DEFAULT 0,
+    currency VARCHAR(10) DEFAULT 'GHS',
+    start_date TIMESTAMP WITH TIME ZONE,
+    expiry_date TIMESTAMP WITH TIME ZONE,
+    cancel_at_period_end BOOLEAN DEFAULT false,
+    canceled_at TIMESTAMP WITH TIME ZONE,
+    voucher_id UUID REFERENCES vouchers(id),
+    scheduled_downgrade_to_interval subscription_interval,
+    scheduled_downgrade_items JSONB,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
--- Terms Table
-CREATE TABLE IF NOT EXISTS terms (
+-- Subscribed Items Table (Linking Subscriptions to Modules)
+CREATE TABLE IF NOT EXISTS subscribed_items (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    name VARCHAR(255) NOT NULL,
-    academic_year_id UUID NOT NULL REFERENCES academic_years(id) ON DELETE CASCADE,
-    start_date DATE NOT NULL,
-    end_date DATE NOT NULL,
-    is_active BOOLEAN DEFAULT false,
+    subscription_id UUID NOT NULL REFERENCES subscriptions(id) ON DELETE CASCADE,
+    module_id UUID NOT NULL REFERENCES modules(id) ON DELETE CASCADE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    UNIQUE(subscription_id, module_id)
 );
 
--- Classes Table (Rigid Definition)
-CREATE TABLE IF NOT EXISTS classes (
+-- Module Pricing Table
+CREATE TABLE IF NOT EXISTS module_pricing (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    code VARCHAR(50) NOT NULL UNIQUE,
-    name VARCHAR(255),
-    prefix VARCHAR(50) NOT NULL,
-    level VARCHAR(50) NOT NULL,
-    grade VARCHAR(50) NOT NULL,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-);
-
--- Teachers Table
-CREATE TABLE IF NOT EXISTS teachers (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    user_id UUID UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-);
-
--- Class Instances Table (Temporal Existence)
-CREATE TABLE IF NOT EXISTS class_instances (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    class_id UUID NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
-    term_id UUID NOT NULL REFERENCES terms(id) ON DELETE CASCADE,
-    instructor_id UUID REFERENCES teachers(id),
-    custom_name VARCHAR(255),
+    item_name VARCHAR(100) NOT NULL,
+    interval subscription_interval NOT NULL,
+    amount DECIMAL(10, 2) NOT NULL,
+    max_modules INT DEFAULT 0,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE(class_id, term_id)
+    UNIQUE(item_name, interval)
 );
 
--- Students Table
-CREATE TABLE IF NOT EXISTS students (
+-- Global Audit Logs
+CREATE TABLE IF NOT EXISTS audit_logs (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    user_id UUID UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    class_instance_id UUID NOT NULL REFERENCES class_instances(id),
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    actor_id UUID NOT NULL REFERENCES users(id),
+    target_id UUID,
+    action VARCHAR(255) NOT NULL,
+    entity_type VARCHAR(255) NOT NULL,
+    entity_id UUID,
+    old_value JSONB,
+    new_value JSONB,
+    reason TEXT,
+    ip_address INET,
+    user_agent TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Guardians Table
-CREATE TABLE IF NOT EXISTS guardians (
+-- Data Access Requests
+CREATE TABLE IF NOT EXISTS data_access_requests (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    user_id UUID UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    requester_id UUID NOT NULL REFERENCES users(id),
+    school_id UUID NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+    request_type VARCHAR(50) NOT NULL, -- "import", "export"
+    details JSONB NOT NULL,
+    status VARCHAR(50) NOT NULL DEFAULT 'pending',
+    approver_id UUID REFERENCES users(id),
+    reviewed_at TIMESTAMPTZ,
+    expires_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Guardian-Student Relation
-CREATE TABLE IF NOT EXISTS guardian_students (
-    guardian_id UUID REFERENCES guardians(id) ON DELETE CASCADE,
-    student_id UUID REFERENCES students(id) ON DELETE CASCADE,
-    PRIMARY KEY (guardian_id, student_id)
-);
-
--- Subjects Table
-CREATE TABLE IF NOT EXISTS subjects (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    name VARCHAR(255) NOT NULL,
-    description TEXT,
-    teacher_id UUID REFERENCES teachers(id),
-    class_instance_id UUID NOT NULL REFERENCES class_instances(id),
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-);
-
--- Assignments Table
-CREATE TABLE IF NOT EXISTS assignments (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    title VARCHAR(255) NOT NULL,
-    max_score FLOAT NOT NULL,
-    due_date TIMESTAMP WITH TIME ZONE NOT NULL,
-    status assignment_status DEFAULT 'draft',
-    description TEXT NOT NULL,
-    allow_late_submission BOOLEAN NOT NULL,
-    visible_to_students BOOLEAN NOT NULL,
-    resubmission_limit INTEGER DEFAULT 1,
-    attachments JSONB,
-    subject_id UUID NOT NULL REFERENCES subjects(id),
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-);
-
--- Quizzes Table
-CREATE TABLE IF NOT EXISTS quizzes (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    title VARCHAR(255) NOT NULL,
-    duration INTEGER NOT NULL,
-    type question_type[],
-    start_time TIMESTAMP WITH TIME ZONE NOT NULL,
-    end_time TIMESTAMP WITH TIME ZONE NOT NULL,
-    allow_retake BOOLEAN NOT NULL,
-    auto_grade BOOLEAN NOT NULL,
-    reveal_answers_after_quiz BOOLEAN NOT NULL,
-    shuffle_questions BOOLEAN NOT NULL,
-    number_of_questions INTEGER NOT NULL,
-    status assignment_status DEFAULT 'draft',
-    resubmission_limit INTEGER DEFAULT 1,
-    questions JSONB,
-    subject_id UUID NOT NULL REFERENCES subjects(id),
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-);
-
--- Activities Table
-CREATE TABLE IF NOT EXISTS activities (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    title VARCHAR(255) NOT NULL,
-    description TEXT NOT NULL,
-    person_id UUID NOT NULL REFERENCES users(id),
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-);
-
--- Assignment Submissions Table
-CREATE TABLE IF NOT EXISTS assignment_submissions (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    assignment_id UUID NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
-    student_id UUID NOT NULL REFERENCES students(id) ON DELETE CASCADE,
-    score FLOAT,
-    submission_content TEXT,
-    attachments JSONB,
-    submitted_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    status submission_status DEFAULT 'submitted',
-    feedback TEXT,
-    graded_at TIMESTAMP WITH TIME ZONE,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE(assignment_id, student_id)
-);
-
--- Quiz Submissions Table
-CREATE TABLE IF NOT EXISTS quiz_submissions (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    quiz_id UUID NOT NULL REFERENCES quizzes(id) ON DELETE CASCADE,
-    student_id UUID NOT NULL REFERENCES students(id) ON DELETE CASCADE,
-    score FLOAT,
-    answers JSONB,
-    submitted_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    status submission_status DEFAULT 'submitted',
-    feedback TEXT,
-    graded_at TIMESTAMP WITH TIME ZONE,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE(quiz_id, student_id)
-);
-
--- Resources Table
-CREATE TABLE IF NOT EXISTS resources (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    title VARCHAR(255) NOT NULL,
-    description TEXT NOT NULL,
-    url TEXT NOT NULL,
-    type resource_type NOT NULL,
-    size FLOAT,
-    thumbnail TEXT,
-    subject_id UUID NOT NULL REFERENCES subjects(id),
-    class_instance_id UUID NOT NULL REFERENCES class_instances(id),
-    teacher_id UUID REFERENCES teachers(id),
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-);
-
--- Create indexes for foreign keys and commonly queried columns
+-- Base Indexes
 CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
 CREATE INDEX IF NOT EXISTS idx_users_custom_id ON users(custom_id);
 CREATE INDEX IF NOT EXISTS idx_users_role ON users(role);
-CREATE INDEX IF NOT EXISTS idx_terms_academic_year ON terms(academic_year_id);
-CREATE INDEX IF NOT EXISTS idx_class_instances_class ON class_instances(class_id);
-CREATE INDEX IF NOT EXISTS idx_class_instances_term ON class_instances(term_id);
-CREATE INDEX IF NOT EXISTS idx_students_class_instance ON students(class_instance_id);
-CREATE INDEX IF NOT EXISTS idx_students_user ON students(user_id);
-CREATE INDEX IF NOT EXISTS idx_teachers_user ON teachers(user_id);
-CREATE INDEX IF NOT EXISTS idx_subjects_class_instance ON subjects(class_instance_id);
-CREATE INDEX IF NOT EXISTS idx_subjects_teacher ON subjects(teacher_id);
-CREATE INDEX IF NOT EXISTS idx_assignments_subject ON assignments(subject_id);
-CREATE INDEX IF NOT EXISTS idx_quizzes_subject ON quizzes(subject_id);
-CREATE INDEX IF NOT EXISTS idx_assignment_submissions_assignment ON assignment_submissions(assignment_id);
-CREATE INDEX IF NOT EXISTS idx_assignment_submissions_student ON assignment_submissions(student_id);
-CREATE INDEX IF NOT EXISTS idx_quiz_submissions_quiz ON quiz_submissions(quiz_id);
-CREATE INDEX IF NOT EXISTS idx_quiz_submissions_student ON quiz_submissions(student_id);
-CREATE INDEX IF NOT EXISTS idx_resources_subject ON resources(subject_id);
-CREATE INDEX IF NOT EXISTS idx_resources_class_instance ON resources(class_instance_id);
-CREATE INDEX IF NOT EXISTS idx_activities_person ON activities(person_id);
+CREATE INDEX IF NOT EXISTS idx_users_school ON users(school_id);
+CREATE INDEX IF NOT EXISTS idx_subscriptions_school ON subscriptions(school_id);
+CREATE INDEX IF NOT EXISTS idx_subscribed_items_sub ON subscribed_items(subscription_id);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_actor_id ON audit_logs(actor_id);
+CREATE INDEX IF NOT EXISTS idx_data_requests_school_id ON data_access_requests(school_id);
+CREATE INDEX IF NOT EXISTS idx_modules_name ON modules(name);

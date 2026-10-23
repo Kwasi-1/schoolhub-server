@@ -147,21 +147,6 @@ func (mr *MockQuerierMockRecorder) CheckActiveBorrowing(ctx, arg any) *gomock.Ca
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckActiveBorrowing", reflect.TypeOf((*MockQuerier)(nil).CheckActiveBorrowing), ctx, arg)
 }
 
-// CheckSchoolFeatureAccess mocks base method.
-func (m *MockQuerier) CheckSchoolFeatureAccess(ctx context.Context, arg db.CheckSchoolFeatureAccessParams) (bool, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CheckSchoolFeatureAccess", ctx, arg)
-	ret0, _ := ret[0].(bool)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// CheckSchoolFeatureAccess indicates an expected call of CheckSchoolFeatureAccess.
-func (mr *MockQuerierMockRecorder) CheckSchoolFeatureAccess(ctx, arg any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckSchoolFeatureAccess", reflect.TypeOf((*MockQuerier)(nil).CheckSchoolFeatureAccess), ctx, arg)
-}
-
 // CheckSchoolModuleAccess mocks base method.
 func (m *MockQuerier) CheckSchoolModuleAccess(ctx context.Context, arg db.CheckSchoolModuleAccessParams) (bool, error) {
 	m.ctrl.T.Helper()
@@ -956,6 +941,21 @@ func (mr *MockQuerierMockRecorder) CreateLibraryResource(ctx, arg any) *gomock.C
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateLibraryResource", reflect.TypeOf((*MockQuerier)(nil).CreateLibraryResource), ctx, arg)
 }
 
+// CreateModule mocks base method.
+func (m *MockQuerier) CreateModule(ctx context.Context, arg db.CreateModuleParams) (db.Module, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateModule", ctx, arg)
+	ret0, _ := ret[0].(db.Module)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CreateModule indicates an expected call of CreateModule.
+func (mr *MockQuerierMockRecorder) CreateModule(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateModule", reflect.TypeOf((*MockQuerier)(nil).CreateModule), ctx, arg)
+}
+
 // CreateModulePricing mocks base method.
 func (m *MockQuerier) CreateModulePricing(ctx context.Context, arg db.CreateModulePricingParams) (db.ModulePricing, error) {
 	m.ctrl.T.Helper()
@@ -1151,36 +1151,6 @@ func (mr *MockQuerierMockRecorder) CreateSchoolEvent(ctx, arg any) *gomock.Call 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateSchoolEvent", reflect.TypeOf((*MockQuerier)(nil).CreateSchoolEvent), ctx, arg)
 }
 
-// CreateSchoolFeature mocks base method.
-func (m *MockQuerier) CreateSchoolFeature(ctx context.Context, arg db.CreateSchoolFeatureParams) (db.SchoolFeature, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CreateSchoolFeature", ctx, arg)
-	ret0, _ := ret[0].(db.SchoolFeature)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// CreateSchoolFeature indicates an expected call of CreateSchoolFeature.
-func (mr *MockQuerierMockRecorder) CreateSchoolFeature(ctx, arg any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateSchoolFeature", reflect.TypeOf((*MockQuerier)(nil).CreateSchoolFeature), ctx, arg)
-}
-
-// CreateSchoolModule mocks base method.
-func (m *MockQuerier) CreateSchoolModule(ctx context.Context, arg db.CreateSchoolModuleParams) (db.SchoolModule, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CreateSchoolModule", ctx, arg)
-	ret0, _ := ret[0].(db.SchoolModule)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// CreateSchoolModule indicates an expected call of CreateSchoolModule.
-func (mr *MockQuerierMockRecorder) CreateSchoolModule(ctx, arg any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateSchoolModule", reflect.TypeOf((*MockQuerier)(nil).CreateSchoolModule), ctx, arg)
-}
-
 // CreateSecretary mocks base method.
 func (m *MockQuerier) CreateSecretary(ctx context.Context, userID uuid.UUID) (db.Secretary, error) {
 	m.ctrl.T.Helper()
@@ -1241,6 +1211,21 @@ func (mr *MockQuerierMockRecorder) CreateSubjectGrade(ctx, arg any) *gomock.Call
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateSubjectGrade", reflect.TypeOf((*MockQuerier)(nil).CreateSubjectGrade), ctx, arg)
 }
 
+// CreateSubscribedItem mocks base method.
+func (m *MockQuerier) CreateSubscribedItem(ctx context.Context, arg db.CreateSubscribedItemParams) (db.SubscribedItem, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateSubscribedItem", ctx, arg)
+	ret0, _ := ret[0].(db.SubscribedItem)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CreateSubscribedItem indicates an expected call of CreateSubscribedItem.
+func (mr *MockQuerierMockRecorder) CreateSubscribedItem(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateSubscribedItem", reflect.TypeOf((*MockQuerier)(nil).CreateSubscribedItem), ctx, arg)
+}
+
 // CreateSubscription mocks base method.
 func (m *MockQuerier) CreateSubscription(ctx context.Context, arg db.CreateSubscriptionParams) (db.Subscription, error) {
 	m.ctrl.T.Helper()
@@ -1254,21 +1239,6 @@ func (m *MockQuerier) CreateSubscription(ctx context.Context, arg db.CreateSubsc
 func (mr *MockQuerierMockRecorder) CreateSubscription(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateSubscription", reflect.TypeOf((*MockQuerier)(nil).CreateSubscription), ctx, arg)
-}
-
-// CreateSubscriptionItem mocks base method.
-func (m *MockQuerier) CreateSubscriptionItem(ctx context.Context, arg db.CreateSubscriptionItemParams) (db.SubscriptionItem, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CreateSubscriptionItem", ctx, arg)
-	ret0, _ := ret[0].(db.SubscriptionItem)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// CreateSubscriptionItem indicates an expected call of CreateSubscriptionItem.
-func (mr *MockQuerierMockRecorder) CreateSubscriptionItem(ctx, arg any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateSubscriptionItem", reflect.TypeOf((*MockQuerier)(nil).CreateSubscriptionItem), ctx, arg)
 }
 
 // CreateTeacher mocks base method.
@@ -1665,18 +1635,18 @@ func (mr *MockQuerierMockRecorder) DeleteSubject(ctx, id any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteSubject", reflect.TypeOf((*MockQuerier)(nil).DeleteSubject), ctx, id)
 }
 
-// DeleteSubscriptionItems mocks base method.
-func (m *MockQuerier) DeleteSubscriptionItems(ctx context.Context, subscriptionID uuid.UUID) error {
+// DeleteSubscribedItemsBySubscription mocks base method.
+func (m *MockQuerier) DeleteSubscribedItemsBySubscription(ctx context.Context, subscriptionID uuid.UUID) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "DeleteSubscriptionItems", ctx, subscriptionID)
+	ret := m.ctrl.Call(m, "DeleteSubscribedItemsBySubscription", ctx, subscriptionID)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
-// DeleteSubscriptionItems indicates an expected call of DeleteSubscriptionItems.
-func (mr *MockQuerierMockRecorder) DeleteSubscriptionItems(ctx, subscriptionID any) *gomock.Call {
+// DeleteSubscribedItemsBySubscription indicates an expected call of DeleteSubscribedItemsBySubscription.
+func (mr *MockQuerierMockRecorder) DeleteSubscribedItemsBySubscription(ctx, subscriptionID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteSubscriptionItems", reflect.TypeOf((*MockQuerier)(nil).DeleteSubscriptionItems), ctx, subscriptionID)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteSubscribedItemsBySubscription", reflect.TypeOf((*MockQuerier)(nil).DeleteSubscribedItemsBySubscription), ctx, subscriptionID)
 }
 
 // DeleteTeacher mocks base method.
@@ -2444,6 +2414,21 @@ func (mr *MockQuerierMockRecorder) GetManualGradesByComponent(ctx, gradingCompon
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetManualGradesByComponent", reflect.TypeOf((*MockQuerier)(nil).GetManualGradesByComponent), ctx, gradingComponentID)
 }
 
+// GetModuleByName mocks base method.
+func (m *MockQuerier) GetModuleByName(ctx context.Context, name string) (db.Module, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetModuleByName", ctx, name)
+	ret0, _ := ret[0].(db.Module)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetModuleByName indicates an expected call of GetModuleByName.
+func (mr *MockQuerierMockRecorder) GetModuleByName(ctx, name any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetModuleByName", reflect.TypeOf((*MockQuerier)(nil).GetModuleByName), ctx, name)
+}
+
 // GetModulePricing mocks base method.
 func (m *MockQuerier) GetModulePricing(ctx context.Context, arg db.GetModulePricingParams) (db.ModulePricing, error) {
 	m.ctrl.T.Helper()
@@ -2804,36 +2789,6 @@ func (mr *MockQuerierMockRecorder) GetSchoolExamTypes(ctx, schoolID any) *gomock
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetSchoolExamTypes", reflect.TypeOf((*MockQuerier)(nil).GetSchoolExamTypes), ctx, schoolID)
 }
 
-// GetSchoolFeatures mocks base method.
-func (m *MockQuerier) GetSchoolFeatures(ctx context.Context, schoolID uuid.UUID) ([]db.SchoolFeature, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetSchoolFeatures", ctx, schoolID)
-	ret0, _ := ret[0].([]db.SchoolFeature)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// GetSchoolFeatures indicates an expected call of GetSchoolFeatures.
-func (mr *MockQuerierMockRecorder) GetSchoolFeatures(ctx, schoolID any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetSchoolFeatures", reflect.TypeOf((*MockQuerier)(nil).GetSchoolFeatures), ctx, schoolID)
-}
-
-// GetSchoolModules mocks base method.
-func (m *MockQuerier) GetSchoolModules(ctx context.Context, schoolID uuid.UUID) ([]db.SchoolModule, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetSchoolModules", ctx, schoolID)
-	ret0, _ := ret[0].([]db.SchoolModule)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// GetSchoolModules indicates an expected call of GetSchoolModules.
-func (mr *MockQuerierMockRecorder) GetSchoolModules(ctx, schoolID any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetSchoolModules", reflect.TypeOf((*MockQuerier)(nil).GetSchoolModules), ctx, schoolID)
-}
-
 // GetSchoolPastQuestionSettings mocks base method.
 func (m *MockQuerier) GetSchoolPastQuestionSettings(ctx context.Context, dollar_1 uuid.UUID) ([]db.GetSchoolPastQuestionSettingsRow, error) {
 	m.ctrl.T.Helper()
@@ -3119,6 +3074,21 @@ func (mr *MockQuerierMockRecorder) GetSubmissionWithStudentDetails(ctx, id any) 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetSubmissionWithStudentDetails", reflect.TypeOf((*MockQuerier)(nil).GetSubmissionWithStudentDetails), ctx, id)
 }
 
+// GetSubscribedItems mocks base method.
+func (m *MockQuerier) GetSubscribedItems(ctx context.Context, subscriptionID uuid.UUID) ([]db.GetSubscribedItemsRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetSubscribedItems", ctx, subscriptionID)
+	ret0, _ := ret[0].([]db.GetSubscribedItemsRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetSubscribedItems indicates an expected call of GetSubscribedItems.
+func (mr *MockQuerierMockRecorder) GetSubscribedItems(ctx, subscriptionID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetSubscribedItems", reflect.TypeOf((*MockQuerier)(nil).GetSubscribedItems), ctx, subscriptionID)
+}
+
 // GetSubscription mocks base method.
 func (m *MockQuerier) GetSubscription(ctx context.Context, id uuid.UUID) (db.Subscription, error) {
 	m.ctrl.T.Helper()
@@ -3132,21 +3102,6 @@ func (m *MockQuerier) GetSubscription(ctx context.Context, id uuid.UUID) (db.Sub
 func (mr *MockQuerierMockRecorder) GetSubscription(ctx, id any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetSubscription", reflect.TypeOf((*MockQuerier)(nil).GetSubscription), ctx, id)
-}
-
-// GetSubscriptionItems mocks base method.
-func (m *MockQuerier) GetSubscriptionItems(ctx context.Context, subscriptionID uuid.UUID) ([]db.SubscriptionItem, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetSubscriptionItems", ctx, subscriptionID)
-	ret0, _ := ret[0].([]db.SubscriptionItem)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// GetSubscriptionItems indicates an expected call of GetSubscriptionItems.
-func (mr *MockQuerierMockRecorder) GetSubscriptionItems(ctx, subscriptionID any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetSubscriptionItems", reflect.TypeOf((*MockQuerier)(nil).GetSubscriptionItems), ctx, subscriptionID)
 }
 
 // GetTeacherByID mocks base method.
@@ -3356,6 +3311,21 @@ func (m *MockQuerier) InitializeSchoolPastQuestionSettings(ctx context.Context, 
 func (mr *MockQuerierMockRecorder) InitializeSchoolPastQuestionSettings(ctx, schoolID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InitializeSchoolPastQuestionSettings", reflect.TypeOf((*MockQuerier)(nil).InitializeSchoolPastQuestionSettings), ctx, schoolID)
+}
+
+// IsManagementActiveForSchool mocks base method.
+func (m *MockQuerier) IsManagementActiveForSchool(ctx context.Context, schoolID uuid.UUID) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "IsManagementActiveForSchool", ctx, schoolID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// IsManagementActiveForSchool indicates an expected call of IsManagementActiveForSchool.
+func (mr *MockQuerierMockRecorder) IsManagementActiveForSchool(ctx, schoolID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IsManagementActiveForSchool", reflect.TypeOf((*MockQuerier)(nil).IsManagementActiveForSchool), ctx, schoolID)
 }
 
 // LinkGuardianStudent mocks base method.
@@ -3970,6 +3940,21 @@ func (m *MockQuerier) ListModulePricing(ctx context.Context) ([]db.ModulePricing
 func (mr *MockQuerierMockRecorder) ListModulePricing(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListModulePricing", reflect.TypeOf((*MockQuerier)(nil).ListModulePricing), ctx)
+}
+
+// ListModules mocks base method.
+func (m *MockQuerier) ListModules(ctx context.Context) ([]db.Module, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListModules", ctx)
+	ret0, _ := ret[0].([]db.Module)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListModules indicates an expected call of ListModules.
+func (mr *MockQuerierMockRecorder) ListModules(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListModules", reflect.TypeOf((*MockQuerier)(nil).ListModules), ctx)
 }
 
 // ListPayments mocks base method.
@@ -4825,34 +4810,6 @@ func (mr *MockQuerierMockRecorder) RemoveAnnouncementClass(ctx, arg any) *gomock
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RemoveAnnouncementClass", reflect.TypeOf((*MockQuerier)(nil).RemoveAnnouncementClass), ctx, arg)
 }
 
-// RevokeAllSchoolFeatures mocks base method.
-func (m *MockQuerier) RevokeAllSchoolFeatures(ctx context.Context, schoolID uuid.UUID) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "RevokeAllSchoolFeatures", ctx, schoolID)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// RevokeAllSchoolFeatures indicates an expected call of RevokeAllSchoolFeatures.
-func (mr *MockQuerierMockRecorder) RevokeAllSchoolFeatures(ctx, schoolID any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RevokeAllSchoolFeatures", reflect.TypeOf((*MockQuerier)(nil).RevokeAllSchoolFeatures), ctx, schoolID)
-}
-
-// RevokeAllSchoolModules mocks base method.
-func (m *MockQuerier) RevokeAllSchoolModules(ctx context.Context, schoolID uuid.UUID) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "RevokeAllSchoolModules", ctx, schoolID)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// RevokeAllSchoolModules indicates an expected call of RevokeAllSchoolModules.
-func (mr *MockQuerierMockRecorder) RevokeAllSchoolModules(ctx, schoolID any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RevokeAllSchoolModules", reflect.TypeOf((*MockQuerier)(nil).RevokeAllSchoolModules), ctx, schoolID)
-}
-
 // ScheduleSubscriptionDowngrade mocks base method.
 func (m *MockQuerier) ScheduleSubscriptionDowngrade(ctx context.Context, arg db.ScheduleSubscriptionDowngradeParams) (db.Subscription, error) {
 	m.ctrl.T.Helper()
@@ -5357,21 +5314,6 @@ func (m *MockQuerier) UpdateSchoolEvent(ctx context.Context, arg db.UpdateSchool
 func (mr *MockQuerierMockRecorder) UpdateSchoolEvent(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateSchoolEvent", reflect.TypeOf((*MockQuerier)(nil).UpdateSchoolEvent), ctx, arg)
-}
-
-// UpdateSchoolSubscriptionStatus mocks base method.
-func (m *MockQuerier) UpdateSchoolSubscriptionStatus(ctx context.Context, arg db.UpdateSchoolSubscriptionStatusParams) (db.School, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "UpdateSchoolSubscriptionStatus", ctx, arg)
-	ret0, _ := ret[0].(db.School)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// UpdateSchoolSubscriptionStatus indicates an expected call of UpdateSchoolSubscriptionStatus.
-func (mr *MockQuerierMockRecorder) UpdateSchoolSubscriptionStatus(ctx, arg any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateSchoolSubscriptionStatus", reflect.TypeOf((*MockQuerier)(nil).UpdateSchoolSubscriptionStatus), ctx, arg)
 }
 
 // UpdateStudentClassInstance mocks base method.

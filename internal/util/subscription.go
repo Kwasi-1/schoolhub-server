@@ -1,19 +1,20 @@
 package util
 
 import (
+	"github.com/google/uuid"
 	db "github.com/mhilson/scholarhub-backend/db/sqlc"
 )
 
-// FilterModulesBySubscription returns only the modules that are present in the subscription items
-func FilterModulesBySubscription(modules []db.SchoolModule, items []db.SubscriptionItem) []db.SchoolModule {
-	itemMap := make(map[string]bool)
+// FilterModulesBySubscription returns only the modules that are present in the subscribed items
+func FilterModulesBySubscription(allModules []db.Module, items []db.SubscribedItem) []db.Module {
+	itemMap := make(map[uuid.UUID]bool)
 	for _, item := range items {
-		itemMap[item.ItemName] = true
+		itemMap[item.ModuleID] = true
 	}
 
-	filtered := make([]db.SchoolModule, 0)
-	for _, m := range modules {
-		if m.IsEnabled != nil && *m.IsEnabled && itemMap[m.ModuleName] {
+	filtered := make([]db.Module, 0)
+	for _, m := range allModules {
+		if m.IsActive != nil && *m.IsActive && itemMap[m.ID] {
 			filtered = append(filtered, m)
 		}
 	}

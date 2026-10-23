@@ -48,7 +48,7 @@ INSERT INTO users (
     school_id
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10
-) RETURNING id, first_name, last_name, email, gender, role, password, status, phone, custom_id, created_at, updated_at, school_id, locked_until, failed_login_attempts
+) RETURNING id, school_id, first_name, last_name, email, gender, role, password, status, phone, custom_id, locked_until, failed_login_attempts, created_at, updated_at
 `
 
 type CreateUserParams struct {
@@ -80,6 +80,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 	var i User
 	err := row.Scan(
 		&i.ID,
+		&i.SchoolID,
 		&i.FirstName,
 		&i.LastName,
 		&i.Email,
@@ -89,17 +90,16 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.Status,
 		&i.Phone,
 		&i.CustomID,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.SchoolID,
 		&i.LockedUntil,
 		&i.FailedLoginAttempts,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
 
 const deleteUser = `-- name: DeleteUser :one
-DELETE FROM users WHERE id = $1 RETURNING id, first_name, last_name, email, gender, role, password, status, phone, custom_id, created_at, updated_at, school_id, locked_until, failed_login_attempts
+DELETE FROM users WHERE id = $1 RETURNING id, school_id, first_name, last_name, email, gender, role, password, status, phone, custom_id, locked_until, failed_login_attempts, created_at, updated_at
 `
 
 func (q *Queries) DeleteUser(ctx context.Context, id uuid.UUID) (User, error) {
@@ -107,6 +107,7 @@ func (q *Queries) DeleteUser(ctx context.Context, id uuid.UUID) (User, error) {
 	var i User
 	err := row.Scan(
 		&i.ID,
+		&i.SchoolID,
 		&i.FirstName,
 		&i.LastName,
 		&i.Email,
@@ -116,17 +117,16 @@ func (q *Queries) DeleteUser(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.Status,
 		&i.Phone,
 		&i.CustomID,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.SchoolID,
 		&i.LockedUntil,
 		&i.FailedLoginAttempts,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
 
 const getRecentUsers = `-- name: GetRecentUsers :many
-SELECT id, first_name, last_name, email, gender, role, password, status, phone, custom_id, created_at, updated_at, school_id, locked_until, failed_login_attempts FROM users ORDER BY created_at DESC LIMIT $1
+SELECT id, school_id, first_name, last_name, email, gender, role, password, status, phone, custom_id, locked_until, failed_login_attempts, created_at, updated_at FROM users ORDER BY created_at DESC LIMIT $1
 `
 
 func (q *Queries) GetRecentUsers(ctx context.Context, limit int32) ([]User, error) {
@@ -140,6 +140,7 @@ func (q *Queries) GetRecentUsers(ctx context.Context, limit int32) ([]User, erro
 		var i User
 		if err := rows.Scan(
 			&i.ID,
+			&i.SchoolID,
 			&i.FirstName,
 			&i.LastName,
 			&i.Email,
@@ -149,11 +150,10 @@ func (q *Queries) GetRecentUsers(ctx context.Context, limit int32) ([]User, erro
 			&i.Status,
 			&i.Phone,
 			&i.CustomID,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.SchoolID,
 			&i.LockedUntil,
 			&i.FailedLoginAttempts,
+			&i.CreatedAt,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -166,7 +166,7 @@ func (q *Queries) GetRecentUsers(ctx context.Context, limit int32) ([]User, erro
 }
 
 const getUserByCustomID = `-- name: GetUserByCustomID :one
-SELECT id, first_name, last_name, email, gender, role, password, status, phone, custom_id, created_at, updated_at, school_id, locked_until, failed_login_attempts FROM users WHERE custom_id = $1 LIMIT 1
+SELECT id, school_id, first_name, last_name, email, gender, role, password, status, phone, custom_id, locked_until, failed_login_attempts, created_at, updated_at FROM users WHERE custom_id = $1 LIMIT 1
 `
 
 func (q *Queries) GetUserByCustomID(ctx context.Context, customID *string) (User, error) {
@@ -174,6 +174,7 @@ func (q *Queries) GetUserByCustomID(ctx context.Context, customID *string) (User
 	var i User
 	err := row.Scan(
 		&i.ID,
+		&i.SchoolID,
 		&i.FirstName,
 		&i.LastName,
 		&i.Email,
@@ -183,17 +184,16 @@ func (q *Queries) GetUserByCustomID(ctx context.Context, customID *string) (User
 		&i.Status,
 		&i.Phone,
 		&i.CustomID,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.SchoolID,
 		&i.LockedUntil,
 		&i.FailedLoginAttempts,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, first_name, last_name, email, gender, role, password, status, phone, custom_id, created_at, updated_at, school_id, locked_until, failed_login_attempts FROM users WHERE email = $1 LIMIT 1
+SELECT id, school_id, first_name, last_name, email, gender, role, password, status, phone, custom_id, locked_until, failed_login_attempts, created_at, updated_at FROM users WHERE email = $1 LIMIT 1
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email *string) (User, error) {
@@ -201,6 +201,7 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email *string) (User, erro
 	var i User
 	err := row.Scan(
 		&i.ID,
+		&i.SchoolID,
 		&i.FirstName,
 		&i.LastName,
 		&i.Email,
@@ -210,17 +211,16 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email *string) (User, erro
 		&i.Status,
 		&i.Phone,
 		&i.CustomID,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.SchoolID,
 		&i.LockedUntil,
 		&i.FailedLoginAttempts,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, first_name, last_name, email, gender, role, password, status, phone, custom_id, created_at, updated_at, school_id, locked_until, failed_login_attempts FROM users WHERE id = $1 LIMIT 1
+SELECT id, school_id, first_name, last_name, email, gender, role, password, status, phone, custom_id, locked_until, failed_login_attempts, created_at, updated_at FROM users WHERE id = $1 LIMIT 1
 `
 
 func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
@@ -228,6 +228,7 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 	var i User
 	err := row.Scan(
 		&i.ID,
+		&i.SchoolID,
 		&i.FirstName,
 		&i.LastName,
 		&i.Email,
@@ -237,11 +238,10 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.Status,
 		&i.Phone,
 		&i.CustomID,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.SchoolID,
 		&i.LockedUntil,
 		&i.FailedLoginAttempts,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -290,7 +290,7 @@ func (q *Queries) ListSchoolAdmins(ctx context.Context, schoolID pgtype.UUID) ([
 }
 
 const listUsers = `-- name: ListUsers :many
-SELECT id, first_name, last_name, email, gender, role, password, status, phone, custom_id, created_at, updated_at, school_id, locked_until, failed_login_attempts FROM users ORDER BY created_at DESC
+SELECT id, school_id, first_name, last_name, email, gender, role, password, status, phone, custom_id, locked_until, failed_login_attempts, created_at, updated_at FROM users ORDER BY created_at DESC
 `
 
 func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
@@ -304,6 +304,7 @@ func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
 		var i User
 		if err := rows.Scan(
 			&i.ID,
+			&i.SchoolID,
 			&i.FirstName,
 			&i.LastName,
 			&i.Email,
@@ -313,11 +314,10 @@ func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
 			&i.Status,
 			&i.Phone,
 			&i.CustomID,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.SchoolID,
 			&i.LockedUntil,
 			&i.FailedLoginAttempts,
+			&i.CreatedAt,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -330,7 +330,7 @@ func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
 }
 
 const listUsersByRole = `-- name: ListUsersByRole :many
-SELECT id, first_name, last_name, email, gender, role, password, status, phone, custom_id, created_at, updated_at, school_id, locked_until, failed_login_attempts FROM users WHERE role = $1 ORDER BY created_at DESC
+SELECT id, school_id, first_name, last_name, email, gender, role, password, status, phone, custom_id, locked_until, failed_login_attempts, created_at, updated_at FROM users WHERE role = $1 ORDER BY created_at DESC
 `
 
 func (q *Queries) ListUsersByRole(ctx context.Context, role string) ([]User, error) {
@@ -344,6 +344,7 @@ func (q *Queries) ListUsersByRole(ctx context.Context, role string) ([]User, err
 		var i User
 		if err := rows.Scan(
 			&i.ID,
+			&i.SchoolID,
 			&i.FirstName,
 			&i.LastName,
 			&i.Email,
@@ -353,11 +354,10 @@ func (q *Queries) ListUsersByRole(ctx context.Context, role string) ([]User, err
 			&i.Status,
 			&i.Phone,
 			&i.CustomID,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.SchoolID,
 			&i.LockedUntil,
 			&i.FailedLoginAttempts,
+			&i.CreatedAt,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -370,7 +370,7 @@ func (q *Queries) ListUsersByRole(ctx context.Context, role string) ([]User, err
 }
 
 const listUsersByRoleAndSchool = `-- name: ListUsersByRoleAndSchool :many
-SELECT id, first_name, last_name, email, gender, role, password, status, phone, custom_id, created_at, updated_at, school_id, locked_until, failed_login_attempts FROM users WHERE role = $1 AND school_id = $2 ORDER BY created_at DESC
+SELECT id, school_id, first_name, last_name, email, gender, role, password, status, phone, custom_id, locked_until, failed_login_attempts, created_at, updated_at FROM users WHERE role = $1 AND school_id = $2 ORDER BY created_at DESC
 `
 
 type ListUsersByRoleAndSchoolParams struct {
@@ -389,6 +389,7 @@ func (q *Queries) ListUsersByRoleAndSchool(ctx context.Context, arg ListUsersByR
 		var i User
 		if err := rows.Scan(
 			&i.ID,
+			&i.SchoolID,
 			&i.FirstName,
 			&i.LastName,
 			&i.Email,
@@ -398,11 +399,10 @@ func (q *Queries) ListUsersByRoleAndSchool(ctx context.Context, arg ListUsersByR
 			&i.Status,
 			&i.Phone,
 			&i.CustomID,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.SchoolID,
 			&i.LockedUntil,
 			&i.FailedLoginAttempts,
+			&i.CreatedAt,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -415,7 +415,7 @@ func (q *Queries) ListUsersByRoleAndSchool(ctx context.Context, arg ListUsersByR
 }
 
 const listUsersBySchool = `-- name: ListUsersBySchool :many
-SELECT id, first_name, last_name, email, gender, role, password, status, phone, custom_id, created_at, updated_at, school_id, locked_until, failed_login_attempts FROM users WHERE school_id = $1 ORDER BY created_at DESC
+SELECT id, school_id, first_name, last_name, email, gender, role, password, status, phone, custom_id, locked_until, failed_login_attempts, created_at, updated_at FROM users WHERE school_id = $1 ORDER BY created_at DESC
 `
 
 func (q *Queries) ListUsersBySchool(ctx context.Context, schoolID pgtype.UUID) ([]User, error) {
@@ -429,6 +429,7 @@ func (q *Queries) ListUsersBySchool(ctx context.Context, schoolID pgtype.UUID) (
 		var i User
 		if err := rows.Scan(
 			&i.ID,
+			&i.SchoolID,
 			&i.FirstName,
 			&i.LastName,
 			&i.Email,
@@ -438,11 +439,10 @@ func (q *Queries) ListUsersBySchool(ctx context.Context, schoolID pgtype.UUID) (
 			&i.Status,
 			&i.Phone,
 			&i.CustomID,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.SchoolID,
 			&i.LockedUntil,
 			&i.FailedLoginAttempts,
+			&i.CreatedAt,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -460,7 +460,7 @@ UPDATE users SET
     locked_at = CURRENT_TIMESTAMP,
     updated_at = CURRENT_TIMESTAMP
 WHERE id = $1 AND role != 'super_admin'
-RETURNING id, first_name, last_name, email, gender, role, password, status, phone, custom_id, created_at, updated_at, school_id, locked_until, failed_login_attempts
+RETURNING id, school_id, first_name, last_name, email, gender, role, password, status, phone, custom_id, locked_until, failed_login_attempts, created_at, updated_at
 `
 
 func (q *Queries) LockUser(ctx context.Context, id uuid.UUID) (User, error) {
@@ -468,6 +468,7 @@ func (q *Queries) LockUser(ctx context.Context, id uuid.UUID) (User, error) {
 	var i User
 	err := row.Scan(
 		&i.ID,
+		&i.SchoolID,
 		&i.FirstName,
 		&i.LastName,
 		&i.Email,
@@ -477,11 +478,10 @@ func (q *Queries) LockUser(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.Status,
 		&i.Phone,
 		&i.CustomID,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.SchoolID,
 		&i.LockedUntil,
 		&i.FailedLoginAttempts,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -553,7 +553,7 @@ UPDATE users SET
     locked_at = NULL,
     updated_at = CURRENT_TIMESTAMP
 WHERE id = $1
-RETURNING id, first_name, last_name, email, gender, role, password, status, phone, custom_id, created_at, updated_at, school_id, locked_until, failed_login_attempts
+RETURNING id, school_id, first_name, last_name, email, gender, role, password, status, phone, custom_id, locked_until, failed_login_attempts, created_at, updated_at
 `
 
 func (q *Queries) UnlockUser(ctx context.Context, id uuid.UUID) (User, error) {
@@ -561,6 +561,7 @@ func (q *Queries) UnlockUser(ctx context.Context, id uuid.UUID) (User, error) {
 	var i User
 	err := row.Scan(
 		&i.ID,
+		&i.SchoolID,
 		&i.FirstName,
 		&i.LastName,
 		&i.Email,
@@ -570,11 +571,10 @@ func (q *Queries) UnlockUser(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.Status,
 		&i.Phone,
 		&i.CustomID,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.SchoolID,
 		&i.LockedUntil,
 		&i.FailedLoginAttempts,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -590,7 +590,7 @@ UPDATE users SET
     custom_id = COALESCE($8, custom_id),
     updated_at = CURRENT_TIMESTAMP
 WHERE id = $1 AND role != 'super_admin'
-RETURNING id, first_name, last_name, email, gender, role, password, status, phone, custom_id, created_at, updated_at, school_id, locked_until, failed_login_attempts
+RETURNING id, school_id, first_name, last_name, email, gender, role, password, status, phone, custom_id, locked_until, failed_login_attempts, created_at, updated_at
 `
 
 type UpdateUserParams struct {
@@ -618,6 +618,7 @@ func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (User, e
 	var i User
 	err := row.Scan(
 		&i.ID,
+		&i.SchoolID,
 		&i.FirstName,
 		&i.LastName,
 		&i.Email,
@@ -627,11 +628,10 @@ func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (User, e
 		&i.Status,
 		&i.Phone,
 		&i.CustomID,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.SchoolID,
 		&i.LockedUntil,
 		&i.FailedLoginAttempts,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -641,7 +641,7 @@ UPDATE users SET
     failed_login_attempts = $2,
     updated_at = CURRENT_TIMESTAMP
 WHERE id = $1
-RETURNING id, first_name, last_name, email, gender, role, password, status, phone, custom_id, created_at, updated_at, school_id, locked_until, failed_login_attempts
+RETURNING id, school_id, first_name, last_name, email, gender, role, password, status, phone, custom_id, locked_until, failed_login_attempts, created_at, updated_at
 `
 
 type UpdateUserLoginAttemptsParams struct {
@@ -654,6 +654,7 @@ func (q *Queries) UpdateUserLoginAttempts(ctx context.Context, arg UpdateUserLog
 	var i User
 	err := row.Scan(
 		&i.ID,
+		&i.SchoolID,
 		&i.FirstName,
 		&i.LastName,
 		&i.Email,
@@ -663,11 +664,10 @@ func (q *Queries) UpdateUserLoginAttempts(ctx context.Context, arg UpdateUserLog
 		&i.Status,
 		&i.Phone,
 		&i.CustomID,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.SchoolID,
 		&i.LockedUntil,
 		&i.FailedLoginAttempts,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -677,7 +677,7 @@ UPDATE users SET
     password = $2,
     updated_at = CURRENT_TIMESTAMP
 WHERE id = $1 AND role != 'super_admin'
-RETURNING id, first_name, last_name, email, gender, role, password, status, phone, custom_id, created_at, updated_at, school_id, locked_until, failed_login_attempts
+RETURNING id, school_id, first_name, last_name, email, gender, role, password, status, phone, custom_id, locked_until, failed_login_attempts, created_at, updated_at
 `
 
 type UpdateUserPasswordParams struct {
@@ -690,6 +690,7 @@ func (q *Queries) UpdateUserPassword(ctx context.Context, arg UpdateUserPassword
 	var i User
 	err := row.Scan(
 		&i.ID,
+		&i.SchoolID,
 		&i.FirstName,
 		&i.LastName,
 		&i.Email,
@@ -699,11 +700,10 @@ func (q *Queries) UpdateUserPassword(ctx context.Context, arg UpdateUserPassword
 		&i.Status,
 		&i.Phone,
 		&i.CustomID,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.SchoolID,
 		&i.LockedUntil,
 		&i.FailedLoginAttempts,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }

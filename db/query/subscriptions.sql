@@ -1,3 +1,5 @@
+-- Subscription Management Logic
+
 -- name: CreateModulePricing :one
 INSERT INTO module_pricing (
     item_name,
@@ -18,6 +20,23 @@ WHERE item_name = $1 AND interval = $2 LIMIT 1;
 -- name: ListModulePricing :many
 SELECT * FROM module_pricing
 ORDER BY item_name, interval;
+
+-- name: CreateModule :one
+INSERT INTO modules (
+    name,
+    description,
+    is_active
+) VALUES (
+    $1, $2, $3
+) RETURNING *;
+
+-- name: ListModules :many
+SELECT * FROM modules
+ORDER BY name;
+
+-- name: GetModuleByName :one
+SELECT * FROM modules
+WHERE name = $1 LIMIT 1;
 
 -- name: CreateVoucher :one
 INSERT INTO vouchers (
@@ -40,6 +59,7 @@ UPDATE vouchers
 SET used_count = used_count + 1
 WHERE id = $1
 RETURNING *;
+
 -- name: ListVouchers :many
 SELECT * FROM vouchers
 ORDER BY created_at DESC;
@@ -55,9 +75,10 @@ INSERT INTO subscriptions (
     discount_amount,
     total_amount,
     voucher_id,
-    type
+    type,
+    tier
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
 ) RETURNING *;
 
 -- name: GetSubscription :one
@@ -75,27 +96,23 @@ SET status = $2, updated_at = now()
 WHERE id = $1
 RETURNING *;
 
--- name: CreateSubscriptionItem :one
-INSERT INTO subscription_items (
+-- name: CreateSubscribedItem :one
+INSERT INTO subscribed_items (
     subscription_id,
-    item_name,
-    amount
+    module_id
 ) VALUES (
-    $1, $2, $3
+    $1, $2
 ) RETURNING *;
 
--- name: GetSubscriptionItems :many
-SELECT * FROM subscription_items
-WHERE subscription_id = $1;
+-- name: GetSubscribedItems :many
+SELECT si.*, m.name as module_name, m.description as module_description 
+FROM subscribed_items si
+JOIN modules m ON si.module_id = m.id
+WHERE si.subscription_id = $1;
 
--- name: UpdateSchoolSubscriptionStatus :one
-UPDATE schools
-SET 
-    subscription_active = COALESCE(sqlc.narg(subscription_active), subscription_active),
-    management_active = COALESCE(sqlc.narg(management_active), management_active),
-    updated_at = now()
-WHERE id = sqlc.arg(id)
-RETURNING *;
+-- name: DeleteSubscribedItemsBySubscription :exec
+DELETE FROM subscribed_items
+WHERE subscription_id = $1;
 
 -- name: CancelSubscriptionAtPeriodEnd :one
 UPDATE subscriptions
@@ -146,13 +163,10 @@ SET
     base_amount = $5,
     total_amount = $6,
     status = $7,
+    tier = $8,
     updated_at = now()
 WHERE id = $1
 RETURNING *;
-
--- name: DeleteSubscriptionItems :exec
-DELETE FROM subscription_items
-WHERE subscription_id = $1;
 
 -- name: ListSubscriptionsBySchool :many
 SELECT * FROM subscriptions
@@ -168,3 +182,27 @@ SET
     updated_at = now()
 WHERE id = $1
 RETURNING *;
+
+-- name: CheckSchoolModuleAccess :one
+SELECT exists (
+    SELECT 1 FROM subscriptions s
+    JOIN subscribed_items si ON s.id = si.subscription_id
+    JOIN modules m ON si.module_id = m.id
+    WHERE s.school_id = $1 
+    AND (s.status = 'active' OR s.status = 'trialing') 
+    AND s.expiry_date > now()
+    AND m.name = $2
+);
+
+-- name: IsManagementActiveForSchool :one
+-- Check if school has an active maintenance subscription OR a non-one-time base subscription
+SELECT exists (
+    SELECT 1 FROM subscriptions s
+    WHERE s.school_id = $1 
+    AND (s.status = 'active' OR s.status = 'trialing') 
+    AND s.expiry_date > now()
+    AND (
+        s.type = 'maintenance' 
+        OR (s.type = 'base' AND s.interval != 'one_time')
+    )
+);

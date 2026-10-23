@@ -19,7 +19,6 @@ type Querier interface {
 	AutoGradeQuizSubmission(ctx context.Context, arg AutoGradeQuizSubmissionParams) (QuizSubmission, error)
 	CancelSubscriptionAtPeriodEnd(ctx context.Context, id uuid.UUID) (Subscription, error)
 	CheckActiveBorrowing(ctx context.Context, arg CheckActiveBorrowingParams) (int64, error)
-	CheckSchoolFeatureAccess(ctx context.Context, arg CheckSchoolFeatureAccessParams) (bool, error)
 	CheckSchoolModuleAccess(ctx context.Context, arg CheckSchoolModuleAccessParams) (bool, error)
 	ClearDefaultExamType(ctx context.Context, arg ClearDefaultExamTypeParams) error
 	CountActivities(ctx context.Context) (int64, error)
@@ -73,6 +72,8 @@ type Querier interface {
 	CreateLibraryBorrowing(ctx context.Context, arg CreateLibraryBorrowingParams) (LibraryBorrowing, error)
 	CreateLibraryCategory(ctx context.Context, arg CreateLibraryCategoryParams) (LibraryCategory, error)
 	CreateLibraryResource(ctx context.Context, arg CreateLibraryResourceParams) (LibraryResource, error)
+	CreateModule(ctx context.Context, arg CreateModuleParams) (Module, error)
+	// Subscription Management Logic
 	CreateModulePricing(ctx context.Context, arg CreateModulePricingParams) (ModulePricing, error)
 	CreatePastQuestion(ctx context.Context, arg CreatePastQuestionParams) (PastQuestion, error)
 	CreatePastQuestionSubject(ctx context.Context, arg CreatePastQuestionSubjectParams) (PastQuestionSubject, error)
@@ -84,16 +85,15 @@ type Querier interface {
 	CreateQuizSubmission(ctx context.Context, arg CreateQuizSubmissionParams) (QuizSubmission, error)
 	CreateReportCard(ctx context.Context, arg CreateReportCardParams) (ReportCard, error)
 	CreateResource(ctx context.Context, arg CreateResourceParams) (Resource, error)
+	// Schools Management Logic
 	CreateSchool(ctx context.Context, arg CreateSchoolParams) (School, error)
 	CreateSchoolEvent(ctx context.Context, arg CreateSchoolEventParams) (SchoolEvent, error)
-	CreateSchoolFeature(ctx context.Context, arg CreateSchoolFeatureParams) (SchoolFeature, error)
-	CreateSchoolModule(ctx context.Context, arg CreateSchoolModuleParams) (SchoolModule, error)
 	CreateSecretary(ctx context.Context, userID uuid.UUID) (Secretary, error)
 	CreateStudent(ctx context.Context, arg CreateStudentParams) (Student, error)
 	CreateSubject(ctx context.Context, arg CreateSubjectParams) (Subject, error)
 	CreateSubjectGrade(ctx context.Context, arg CreateSubjectGradeParams) (SubjectGrade, error)
+	CreateSubscribedItem(ctx context.Context, arg CreateSubscribedItemParams) (SubscribedItem, error)
 	CreateSubscription(ctx context.Context, arg CreateSubscriptionParams) (Subscription, error)
-	CreateSubscriptionItem(ctx context.Context, arg CreateSubscriptionItemParams) (SubscriptionItem, error)
 	CreateTeacher(ctx context.Context, userID uuid.UUID) (Teacher, error)
 	CreateTerm(ctx context.Context, arg CreateTermParams) (Term, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
@@ -121,7 +121,7 @@ type Querier interface {
 	DeleteSchoolEvent(ctx context.Context, id uuid.UUID) error
 	DeleteStudent(ctx context.Context, id uuid.UUID) (Student, error)
 	DeleteSubject(ctx context.Context, id uuid.UUID) (Subject, error)
-	DeleteSubscriptionItems(ctx context.Context, subscriptionID uuid.UUID) error
+	DeleteSubscribedItemsBySubscription(ctx context.Context, subscriptionID uuid.UUID) error
 	DeleteTeacher(ctx context.Context, id uuid.UUID) (Teacher, error)
 	DeleteTerm(ctx context.Context, id uuid.UUID) (Term, error)
 	DeleteUser(ctx context.Context, id uuid.UUID) (User, error)
@@ -173,6 +173,7 @@ type Querier interface {
 	GetLibraryResource(ctx context.Context, id uuid.UUID) (GetLibraryResourceRow, error)
 	GetManualGrade(ctx context.Context, arg GetManualGradeParams) (ManualGrade, error)
 	GetManualGradesByComponent(ctx context.Context, gradingComponentID uuid.UUID) ([]GetManualGradesByComponentRow, error)
+	GetModuleByName(ctx context.Context, name string) (Module, error)
 	GetModulePricing(ctx context.Context, arg GetModulePricingParams) (ModulePricing, error)
 	GetOverdueBorrowings(ctx context.Context, schoolID uuid.UUID) ([]GetOverdueBorrowingsRow, error)
 	GetPastDueSubscriptions(ctx context.Context) ([]Subscription, error)
@@ -197,8 +198,6 @@ type Querier interface {
 	GetSchool(ctx context.Context, id uuid.UUID) (School, error)
 	GetSchoolEvent(ctx context.Context, id uuid.UUID) (SchoolEvent, error)
 	GetSchoolExamTypes(ctx context.Context, schoolID uuid.UUID) ([]ExamType, error)
-	GetSchoolFeatures(ctx context.Context, schoolID uuid.UUID) ([]SchoolFeature, error)
-	GetSchoolModules(ctx context.Context, schoolID uuid.UUID) ([]SchoolModule, error)
 	GetSchoolPastQuestionSettings(ctx context.Context, dollar_1 uuid.UUID) ([]GetSchoolPastQuestionSettingsRow, error)
 	GetSecretaryByUserID(ctx context.Context, userID uuid.UUID) (Secretary, error)
 	GetSessionAnswers(ctx context.Context, sessionID uuid.UUID) ([]StudentPracticeAnswer, error)
@@ -218,8 +217,8 @@ type Querier interface {
 	GetSubjectByID(ctx context.Context, id uuid.UUID) (Subject, error)
 	GetSubjectWithDetails(ctx context.Context, id uuid.UUID) (GetSubjectWithDetailsRow, error)
 	GetSubmissionWithStudentDetails(ctx context.Context, id uuid.UUID) (GetSubmissionWithStudentDetailsRow, error)
+	GetSubscribedItems(ctx context.Context, subscriptionID uuid.UUID) ([]GetSubscribedItemsRow, error)
 	GetSubscription(ctx context.Context, id uuid.UUID) (Subscription, error)
-	GetSubscriptionItems(ctx context.Context, subscriptionID uuid.UUID) ([]SubscriptionItem, error)
 	GetTeacherByID(ctx context.Context, id uuid.UUID) (Teacher, error)
 	GetTeacherByUserID(ctx context.Context, userID uuid.UUID) (Teacher, error)
 	GetTeacherWithUser(ctx context.Context, id uuid.UUID) (GetTeacherWithUserRow, error)
@@ -234,6 +233,8 @@ type Querier interface {
 	HasUserViewedAnnouncement(ctx context.Context, arg HasUserViewedAnnouncementParams) (bool, error)
 	IncrementVoucherUses(ctx context.Context, id uuid.UUID) (Voucher, error)
 	InitializeSchoolPastQuestionSettings(ctx context.Context, schoolID uuid.UUID) error
+	// Check if school has an active maintenance subscription OR a non-one-time base subscription
+	IsManagementActiveForSchool(ctx context.Context, schoolID uuid.UUID) (bool, error)
 	// Guardian-Student relationships
 	LinkGuardianStudent(ctx context.Context, arg LinkGuardianStudentParams) error
 	ListAcademicYears(ctx context.Context) ([]AcademicYear, error)
@@ -277,6 +278,7 @@ type Querier interface {
 	ListLibraryCategories(ctx context.Context, schoolID uuid.UUID) ([]LibraryCategory, error)
 	ListLibraryResources(ctx context.Context, arg ListLibraryResourcesParams) ([]ListLibraryResourcesRow, error)
 	ListModulePricing(ctx context.Context) ([]ModulePricing, error)
+	ListModules(ctx context.Context) ([]Module, error)
 	ListPayments(ctx context.Context, schoolID pgtype.UUID) ([]ListPaymentsRow, error)
 	ListPaymentsByStudent(ctx context.Context, studentID uuid.UUID) ([]Payment, error)
 	ListQuizSubmissions(ctx context.Context) ([]QuizSubmission, error)
@@ -334,8 +336,6 @@ type Querier interface {
 	ReactivateSubscription(ctx context.Context, id uuid.UUID) (Subscription, error)
 	RecordPayment(ctx context.Context, arg RecordPaymentParams) (Payment, error)
 	RemoveAnnouncementClass(ctx context.Context, arg RemoveAnnouncementClassParams) error
-	RevokeAllSchoolFeatures(ctx context.Context, schoolID uuid.UUID) error
-	RevokeAllSchoolModules(ctx context.Context, schoolID uuid.UUID) error
 	ScheduleSubscriptionDowngrade(ctx context.Context, arg ScheduleSubscriptionDowngradeParams) (Subscription, error)
 	SearchSchoolUsers(ctx context.Context, arg SearchSchoolUsersParams) ([]SearchSchoolUsersRow, error)
 	SetActiveAcademicYear(ctx context.Context, id uuid.UUID) error
@@ -370,7 +370,6 @@ type Querier interface {
 	UpdateResource(ctx context.Context, arg UpdateResourceParams) (Resource, error)
 	UpdateSchool(ctx context.Context, arg UpdateSchoolParams) (School, error)
 	UpdateSchoolEvent(ctx context.Context, arg UpdateSchoolEventParams) (SchoolEvent, error)
-	UpdateSchoolSubscriptionStatus(ctx context.Context, arg UpdateSchoolSubscriptionStatusParams) (School, error)
 	UpdateStudentClassInstance(ctx context.Context, arg UpdateStudentClassInstanceParams) (Student, error)
 	UpdateStudentFeeAmount(ctx context.Context, arg UpdateStudentFeeAmountParams) error
 	UpdateStudentPracticeAnswer(ctx context.Context, arg UpdateStudentPracticeAnswerParams) (StudentPracticeAnswer, error)

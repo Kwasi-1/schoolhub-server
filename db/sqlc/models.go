@@ -152,9 +152,9 @@ const (
 	FeeAdjustmentTypeDiscount    FeeAdjustmentType = "discount"
 	FeeAdjustmentTypeWaiver      FeeAdjustmentType = "waiver"
 	FeeAdjustmentTypeAdjustment  FeeAdjustmentType = "adjustment"
+	FeeAdjustmentTypeExemption   FeeAdjustmentType = "exemption"
 	FeeAdjustmentTypeScholarship FeeAdjustmentType = "scholarship"
 	FeeAdjustmentTypeCorrection  FeeAdjustmentType = "correction"
-	FeeAdjustmentTypeOther       FeeAdjustmentType = "other"
 )
 
 func (e *FeeAdjustmentType) Scan(src interface{}) error {
@@ -288,6 +288,7 @@ const (
 	GradingComponentTypeQuizzes          GradingComponentType = "quizzes"
 	GradingComponentTypeInAppAssignments GradingComponentType = "in_app_assignments"
 	GradingComponentTypeInAppQuizzes     GradingComponentType = "in_app_quizzes"
+	GradingComponentTypeAttendance       GradingComponentType = "attendance"
 	GradingComponentTypeMidTerm          GradingComponentType = "mid_term"
 	GradingComponentTypeProject          GradingComponentType = "project"
 	GradingComponentTypeAttendanceInApp  GradingComponentType = "attendance_in_app"
@@ -380,8 +381,8 @@ const (
 	PaymentMethodTypeBankTransfer PaymentMethodType = "bank_transfer"
 	PaymentMethodTypeMobileMoney  PaymentMethodType = "mobile_money"
 	PaymentMethodTypeOnline       PaymentMethodType = "online"
-	PaymentMethodTypeCheque       PaymentMethodType = "cheque"
-	PaymentMethodTypeOther        PaymentMethodType = "other"
+	PaymentMethodTypeCheck        PaymentMethodType = "check"
+	PaymentMethodTypeScholarship  PaymentMethodType = "scholarship"
 )
 
 func (e *PaymentMethodType) Scan(src interface{}) error {
@@ -595,9 +596,11 @@ func (ns NullResourceType) Value() (driver.Value, error) {
 type StatusType string
 
 const (
-	StatusTypeActive  StatusType = "active"
-	StatusTypeBlocked StatusType = "blocked"
-	StatusTypePending StatusType = "pending"
+	StatusTypeActive   StatusType = "active"
+	StatusTypeBlocked  StatusType = "blocked"
+	StatusTypePending  StatusType = "pending"
+	StatusTypeApproved StatusType = "approved"
+	StatusTypeRejected StatusType = "rejected"
 )
 
 func (e *StatusType) Scan(src interface{}) error {
@@ -685,14 +688,14 @@ type SubscriptionInterval string
 const (
 	SubscriptionIntervalMonthly SubscriptionInterval = "monthly"
 	SubscriptionInterval3Months SubscriptionInterval = "3_months"
+	SubscriptionInterval5Months SubscriptionInterval = "5_months"
 	SubscriptionInterval6Months SubscriptionInterval = "6_months"
 	SubscriptionIntervalYearly  SubscriptionInterval = "yearly"
+	SubscriptionInterval2Years  SubscriptionInterval = "2_years"
 	SubscriptionInterval3Years  SubscriptionInterval = "3_years"
 	SubscriptionInterval5Years  SubscriptionInterval = "5_years"
 	SubscriptionInterval10Years SubscriptionInterval = "10_years"
 	SubscriptionIntervalOneTime SubscriptionInterval = "one_time"
-	SubscriptionInterval5Months SubscriptionInterval = "5_months"
-	SubscriptionInterval2Years  SubscriptionInterval = "2_years"
 )
 
 func (e *SubscriptionInterval) Scan(src interface{}) error {
@@ -871,13 +874,13 @@ func (ns NullUserRole) Value() (driver.Value, error) {
 
 type AcademicYear struct {
 	ID        uuid.UUID          `json:"id"`
+	SchoolID  pgtype.UUID        `json:"school_id"`
 	Name      string             `json:"name"`
 	StartDate pgtype.Date        `json:"start_date"`
 	EndDate   pgtype.Date        `json:"end_date"`
 	IsActive  *bool              `json:"is_active"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
-	SchoolID  pgtype.UUID        `json:"school_id"`
 }
 
 type Accountant struct {
@@ -999,6 +1002,7 @@ type AuditLog struct {
 
 type Class struct {
 	ID        uuid.UUID          `json:"id"`
+	SchoolID  pgtype.UUID        `json:"school_id"`
 	Code      string             `json:"code"`
 	Name      *string            `json:"name"`
 	Prefix    string             `json:"prefix"`
@@ -1006,7 +1010,6 @@ type Class struct {
 	Grade     string             `json:"grade"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
-	SchoolID  pgtype.UUID        `json:"school_id"`
 }
 
 type ClassInstance struct {
@@ -1065,11 +1068,11 @@ type FeeStructure struct {
 	Amount         pgtype.Numeric      `json:"amount"`
 	Description    *string             `json:"description"`
 	Type           FeeStructureType    `json:"type"`
+	Status         NullOperationStatus `json:"status"`
 	AcademicYearID uuid.UUID           `json:"academic_year_id"`
 	TermID         uuid.UUID           `json:"term_id"`
 	CreatedAt      pgtype.Timestamptz  `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz  `json:"updated_at"`
-	Status         NullOperationStatus `json:"status"`
 }
 
 type GradingComponent struct {
@@ -1174,19 +1177,30 @@ type ManualGrade struct {
 	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
 }
 
+type Module struct {
+	ID          uuid.UUID          `json:"id"`
+	Name        string             `json:"name"`
+	Description *string            `json:"description"`
+	IsActive    *bool              `json:"is_active"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+}
+
 type ModulePricing struct {
 	ID         uuid.UUID            `json:"id"`
 	ItemName   string               `json:"item_name"`
 	Interval   SubscriptionInterval `json:"interval"`
 	Amount     pgtype.Numeric       `json:"amount"`
+	MaxModules *int32               `json:"max_modules"`
 	CreatedAt  pgtype.Timestamptz   `json:"created_at"`
 	UpdatedAt  pgtype.Timestamptz   `json:"updated_at"`
-	MaxModules *int32               `json:"max_modules"`
 }
 
 type PastQuestion struct {
 	ID              uuid.UUID          `json:"id"`
 	QuestionText    string             `json:"question_text"`
+	QuestionNumber  *int32             `json:"question_number"`
+	QuestionSubpart *string            `json:"question_subpart"`
 	QuestionType    string             `json:"question_type"`
 	Options         []byte             `json:"options"`
 	CorrectOptions  []byte             `json:"correct_options"`
@@ -1201,8 +1215,6 @@ type PastQuestion struct {
 	IsActive        *bool              `json:"is_active"`
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
-	QuestionNumber  *int32             `json:"question_number"`
-	QuestionSubpart *string            `json:"question_subpart"`
 }
 
 type PastQuestionSubject struct {
@@ -1256,12 +1268,12 @@ type Quiz struct {
 	NumberOfQuestions      int32                `json:"number_of_questions"`
 	Status                 NullAssignmentStatus `json:"status"`
 	ResubmissionLimit      *int32               `json:"resubmission_limit"`
+	Linear                 *bool                `json:"linear"`
+	MaxScore               *float64             `json:"max_score"`
 	Questions              []byte               `json:"questions"`
 	SubjectID              uuid.UUID            `json:"subject_id"`
 	CreatedAt              pgtype.Timestamptz   `json:"created_at"`
 	UpdatedAt              pgtype.Timestamptz   `json:"updated_at"`
-	Linear                 *bool                `json:"linear"`
-	MaxScore               *float64             `json:"max_score"`
 }
 
 type QuizSubmission struct {
@@ -1284,16 +1296,16 @@ type ReportCard struct {
 	TermID         uuid.UUID            `json:"term_id"`
 	OverallAverage pgtype.Numeric       `json:"overall_average"`
 	OverallGrade   *string              `json:"overall_grade"`
+	Rank           *int32               `json:"rank"`
+	TotalStudents  *int32               `json:"total_students"`
+	DaysPresent    *int32               `json:"days_present"`
+	TotalDays      *int32               `json:"total_days"`
 	Status         NullReportCardStatus `json:"status"`
 	AdminRemarks   *string              `json:"admin_remarks"`
 	HeadRemarks    *string              `json:"head_remarks"`
 	PublishedAt    pgtype.Timestamptz   `json:"published_at"`
 	CreatedAt      pgtype.Timestamptz   `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz   `json:"updated_at"`
-	Rank           *int32               `json:"rank"`
-	TotalStudents  *int32               `json:"total_students"`
-	DaysPresent    *int32               `json:"days_present"`
-	TotalDays      *int32               `json:"total_days"`
 }
 
 type Resource struct {
@@ -1312,17 +1324,15 @@ type Resource struct {
 }
 
 type School struct {
-	ID                 uuid.UUID          `json:"id"`
-	Name               string             `json:"name"`
-	Address            *string            `json:"address"`
-	Email              *string            `json:"email"`
-	Phone              *string            `json:"phone"`
-	Status             NullStatusType     `json:"status"`
-	SubscriptionActive *bool              `json:"subscription_active"`
-	CreatedAt          pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
-	ManagementActive   *bool              `json:"management_active"`
-	Currency           *string            `json:"currency"`
+	ID        uuid.UUID          `json:"id"`
+	Name      string             `json:"name"`
+	Address   *string            `json:"address"`
+	Email     *string            `json:"email"`
+	Phone     *string            `json:"phone"`
+	Status    NullStatusType     `json:"status"`
+	Currency  *string            `json:"currency"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }
 
 type SchoolEvent struct {
@@ -1339,32 +1349,13 @@ type SchoolEvent struct {
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
 }
 
-type SchoolFeature struct {
-	ID          uuid.UUID          `json:"id"`
-	SchoolID    uuid.UUID          `json:"school_id"`
-	FeatureName string             `json:"feature_name"`
-	IsEnabled   *bool              `json:"is_enabled"`
-	Config      []byte             `json:"config"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
-}
-
-type SchoolModule struct {
-	ID         uuid.UUID          `json:"id"`
-	SchoolID   uuid.UUID          `json:"school_id"`
-	ModuleName string             `json:"module_name"`
-	IsEnabled  *bool              `json:"is_enabled"`
-	CreatedAt  pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
-}
-
 type SchoolPastQuestionSetting struct {
 	SchoolID   uuid.UUID          `json:"school_id"`
 	ExamTypeID uuid.UUID          `json:"exam_type_id"`
 	IsActive   *bool              `json:"is_active"`
+	IsDefault  *bool              `json:"is_default"`
 	CreatedAt  pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
-	IsDefault  *bool              `json:"is_default"`
 }
 
 type Secretary struct {
@@ -1410,9 +1401,9 @@ type StudentPracticeSession struct {
 	EndTime        pgtype.Timestamptz   `json:"end_time"`
 	TotalQuestions int32                `json:"total_questions"`
 	Score          *float64             `json:"score"`
+	TimerLimit     *int32               `json:"timer_limit"`
 	Status         NullSubmissionStatus `json:"status"`
 	CreatedAt      pgtype.Timestamptz   `json:"created_at"`
-	TimerLimit     *int32               `json:"timer_limit"`
 }
 
 type Subject struct {
@@ -1437,32 +1428,33 @@ type SubjectGrade struct {
 	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
 }
 
+type SubscribedItem struct {
+	ID             uuid.UUID          `json:"id"`
+	SubscriptionID uuid.UUID          `json:"subscription_id"`
+	ModuleID       uuid.UUID          `json:"module_id"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
 type Subscription struct {
 	ID                           uuid.UUID                `json:"id"`
 	SchoolID                     uuid.UUID                `json:"school_id"`
+	Tier                         string                   `json:"tier"`
 	Interval                     SubscriptionInterval     `json:"interval"`
-	Status                       NullSubscriptionStatus   `json:"status"`
-	StartDate                    pgtype.Timestamptz       `json:"start_date"`
-	ExpiryDate                   pgtype.Timestamptz       `json:"expiry_date"`
+	Status                       SubscriptionStatus       `json:"status"`
+	Type                         NullSubscriptionType     `json:"type"`
 	BaseAmount                   pgtype.Numeric           `json:"base_amount"`
 	DiscountAmount               pgtype.Numeric           `json:"discount_amount"`
 	TotalAmount                  pgtype.Numeric           `json:"total_amount"`
-	VoucherID                    pgtype.UUID              `json:"voucher_id"`
-	ManagementIncluded           *bool                    `json:"management_included"`
-	CreatedAt                    pgtype.Timestamptz       `json:"created_at"`
-	UpdatedAt                    pgtype.Timestamptz       `json:"updated_at"`
+	Currency                     *string                  `json:"currency"`
+	StartDate                    pgtype.Timestamptz       `json:"start_date"`
+	ExpiryDate                   pgtype.Timestamptz       `json:"expiry_date"`
 	CancelAtPeriodEnd            *bool                    `json:"cancel_at_period_end"`
+	CanceledAt                   pgtype.Timestamptz       `json:"canceled_at"`
+	VoucherID                    pgtype.UUID              `json:"voucher_id"`
 	ScheduledDowngradeToInterval NullSubscriptionInterval `json:"scheduled_downgrade_to_interval"`
 	ScheduledDowngradeItems      []byte                   `json:"scheduled_downgrade_items"`
-	Type                         NullSubscriptionType     `json:"type"`
-}
-
-type SubscriptionItem struct {
-	ID             uuid.UUID          `json:"id"`
-	SubscriptionID uuid.UUID          `json:"subscription_id"`
-	ItemName       string             `json:"item_name"`
-	Amount         pgtype.Numeric     `json:"amount"`
-	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	CreatedAt                    pgtype.Timestamptz       `json:"created_at"`
+	UpdatedAt                    pgtype.Timestamptz       `json:"updated_at"`
 }
 
 type Teacher struct {
@@ -1474,6 +1466,7 @@ type Teacher struct {
 
 type Term struct {
 	ID             uuid.UUID          `json:"id"`
+	SchoolID       pgtype.UUID        `json:"school_id"`
 	Name           string             `json:"name"`
 	AcademicYearID uuid.UUID          `json:"academic_year_id"`
 	StartDate      pgtype.Date        `json:"start_date"`
@@ -1481,11 +1474,11 @@ type Term struct {
 	IsActive       *bool              `json:"is_active"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
-	SchoolID       pgtype.UUID        `json:"school_id"`
 }
 
 type User struct {
 	ID                  uuid.UUID          `json:"id"`
+	SchoolID            pgtype.UUID        `json:"school_id"`
 	FirstName           string             `json:"first_name"`
 	LastName            string             `json:"last_name"`
 	Email               *string            `json:"email"`
@@ -1495,11 +1488,10 @@ type User struct {
 	Status              NullStatusType     `json:"status"`
 	Phone               []string           `json:"phone"`
 	CustomID            *string            `json:"custom_id"`
-	CreatedAt           pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt           pgtype.Timestamptz `json:"updated_at"`
-	SchoolID            pgtype.UUID        `json:"school_id"`
 	LockedUntil         pgtype.Timestamptz `json:"locked_until"`
 	FailedLoginAttempts *int32             `json:"failed_login_attempts"`
+	CreatedAt           pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt           pgtype.Timestamptz `json:"updated_at"`
 }
 
 type Voucher struct {

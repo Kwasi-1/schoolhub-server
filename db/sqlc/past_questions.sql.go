@@ -73,7 +73,7 @@ INSERT INTO past_questions (
     question_subpart
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14
-) RETURNING id, question_text, question_type, options, correct_options, points, image_url, explanation, topic_id, year_id, subject_id, exam_type_id, created_by, is_active, created_at, updated_at, question_number, question_subpart
+) RETURNING id, question_text, question_number, question_subpart, question_type, options, correct_options, points, image_url, explanation, topic_id, year_id, subject_id, exam_type_id, created_by, is_active, created_at, updated_at
 `
 
 type CreatePastQuestionParams struct {
@@ -114,6 +114,8 @@ func (q *Queries) CreatePastQuestion(ctx context.Context, arg CreatePastQuestion
 	err := row.Scan(
 		&i.ID,
 		&i.QuestionText,
+		&i.QuestionNumber,
+		&i.QuestionSubpart,
 		&i.QuestionType,
 		&i.Options,
 		&i.CorrectOptions,
@@ -128,8 +130,6 @@ func (q *Queries) CreatePastQuestion(ctx context.Context, arg CreatePastQuestion
 		&i.IsActive,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.QuestionNumber,
-		&i.QuestionSubpart,
 	)
 	return i, err
 }
@@ -262,7 +262,7 @@ INSERT INTO student_practice_sessions (
     start_time
 ) VALUES (
     $1, $2, $3, $4, $5, CURRENT_TIMESTAMP
-) RETURNING id, student_id, exam_type_id, subject_id, start_time, end_time, total_questions, score, status, created_at, timer_limit
+) RETURNING id, student_id, exam_type_id, subject_id, start_time, end_time, total_questions, score, timer_limit, status, created_at
 `
 
 type CreatePracticeSessionParams struct {
@@ -291,9 +291,9 @@ func (q *Queries) CreatePracticeSession(ctx context.Context, arg CreatePracticeS
 		&i.EndTime,
 		&i.TotalQuestions,
 		&i.Score,
+		&i.TimerLimit,
 		&i.Status,
 		&i.CreatedAt,
-		&i.TimerLimit,
 	)
 	return i, err
 }
@@ -398,7 +398,7 @@ func (q *Queries) GetExamTypes(ctx context.Context) ([]ExamType, error) {
 }
 
 const getPastQuestion = `-- name: GetPastQuestion :one
-SELECT id, question_text, question_type, options, correct_options, points, image_url, explanation, topic_id, year_id, subject_id, exam_type_id, created_by, is_active, created_at, updated_at, question_number, question_subpart FROM past_questions
+SELECT id, question_text, question_number, question_subpart, question_type, options, correct_options, points, image_url, explanation, topic_id, year_id, subject_id, exam_type_id, created_by, is_active, created_at, updated_at FROM past_questions
 WHERE id = $1 LIMIT 1
 `
 
@@ -408,6 +408,8 @@ func (q *Queries) GetPastQuestion(ctx context.Context, id uuid.UUID) (PastQuesti
 	err := row.Scan(
 		&i.ID,
 		&i.QuestionText,
+		&i.QuestionNumber,
+		&i.QuestionSubpart,
 		&i.QuestionType,
 		&i.Options,
 		&i.CorrectOptions,
@@ -422,8 +424,6 @@ func (q *Queries) GetPastQuestion(ctx context.Context, id uuid.UUID) (PastQuesti
 		&i.IsActive,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.QuestionNumber,
-		&i.QuestionSubpart,
 	)
 	return i, err
 }
@@ -547,7 +547,7 @@ func (q *Queries) GetPastQuestionYears(ctx context.Context, examTypeID uuid.UUID
 }
 
 const getPastQuestions = `-- name: GetPastQuestions :many
-SELECT pq.id, pq.question_text, pq.question_type, pq.options, pq.correct_options, pq.points, pq.image_url, pq.explanation, pq.topic_id, pq.year_id, pq.subject_id, pq.exam_type_id, pq.created_by, pq.is_active, pq.created_at, pq.updated_at, pq.question_number, pq.question_subpart 
+SELECT pq.id, pq.question_text, pq.question_number, pq.question_subpart, pq.question_type, pq.options, pq.correct_options, pq.points, pq.image_url, pq.explanation, pq.topic_id, pq.year_id, pq.subject_id, pq.exam_type_id, pq.created_by, pq.is_active, pq.created_at, pq.updated_at 
 FROM past_questions pq
 LEFT JOIN school_past_question_settings spqs ON pq.exam_type_id = spqs.exam_type_id AND spqs.school_id = $3
 WHERE 
@@ -598,6 +598,8 @@ func (q *Queries) GetPastQuestions(ctx context.Context, arg GetPastQuestionsPara
 		if err := rows.Scan(
 			&i.ID,
 			&i.QuestionText,
+			&i.QuestionNumber,
+			&i.QuestionSubpart,
 			&i.QuestionType,
 			&i.Options,
 			&i.CorrectOptions,
@@ -612,8 +614,6 @@ func (q *Queries) GetPastQuestions(ctx context.Context, arg GetPastQuestionsPara
 			&i.IsActive,
 			&i.CreatedAt,
 			&i.UpdatedAt,
-			&i.QuestionNumber,
-			&i.QuestionSubpart,
 		); err != nil {
 			return nil, err
 		}
@@ -626,7 +626,7 @@ func (q *Queries) GetPastQuestions(ctx context.Context, arg GetPastQuestionsPara
 }
 
 const getPracticeSession = `-- name: GetPracticeSession :one
-SELECT id, student_id, exam_type_id, subject_id, start_time, end_time, total_questions, score, status, created_at, timer_limit FROM student_practice_sessions
+SELECT id, student_id, exam_type_id, subject_id, start_time, end_time, total_questions, score, timer_limit, status, created_at FROM student_practice_sessions
 WHERE id = $1 LIMIT 1
 `
 
@@ -642,15 +642,15 @@ func (q *Queries) GetPracticeSession(ctx context.Context, id uuid.UUID) (Student
 		&i.EndTime,
 		&i.TotalQuestions,
 		&i.Score,
+		&i.TimerLimit,
 		&i.Status,
 		&i.CreatedAt,
-		&i.TimerLimit,
 	)
 	return i, err
 }
 
 const getRandomQuestions = `-- name: GetRandomQuestions :many
-SELECT pq.id, pq.question_text, pq.question_type, pq.options, pq.correct_options, pq.points, pq.image_url, pq.explanation, pq.topic_id, pq.year_id, pq.subject_id, pq.exam_type_id, pq.created_by, pq.is_active, pq.created_at, pq.updated_at, pq.question_number, pq.question_subpart 
+SELECT pq.id, pq.question_text, pq.question_number, pq.question_subpart, pq.question_type, pq.options, pq.correct_options, pq.points, pq.image_url, pq.explanation, pq.topic_id, pq.year_id, pq.subject_id, pq.exam_type_id, pq.created_by, pq.is_active, pq.created_at, pq.updated_at 
 FROM past_questions pq
 LEFT JOIN school_past_question_settings spqs ON pq.exam_type_id = spqs.exam_type_id AND spqs.school_id = $4
 WHERE 
@@ -701,6 +701,8 @@ func (q *Queries) GetRandomQuestions(ctx context.Context, arg GetRandomQuestions
 		if err := rows.Scan(
 			&i.ID,
 			&i.QuestionText,
+			&i.QuestionNumber,
+			&i.QuestionSubpart,
 			&i.QuestionType,
 			&i.Options,
 			&i.CorrectOptions,
@@ -715,8 +717,6 @@ func (q *Queries) GetRandomQuestions(ctx context.Context, arg GetRandomQuestions
 			&i.IsActive,
 			&i.CreatedAt,
 			&i.UpdatedAt,
-			&i.QuestionNumber,
-			&i.QuestionSubpart,
 		); err != nil {
 			return nil, err
 		}
@@ -844,7 +844,7 @@ func (q *Queries) GetSessionAnswers(ctx context.Context, sessionID uuid.UUID) ([
 }
 
 const getStudentPracticeHistory = `-- name: GetStudentPracticeHistory :many
-SELECT ps.id, ps.student_id, ps.exam_type_id, ps.subject_id, ps.start_time, ps.end_time, ps.total_questions, ps.score, ps.status, ps.created_at, ps.timer_limit, s.name as subject_name, et.name as exam_type_name
+SELECT ps.id, ps.student_id, ps.exam_type_id, ps.subject_id, ps.start_time, ps.end_time, ps.total_questions, ps.score, ps.timer_limit, ps.status, ps.created_at, s.name as subject_name, et.name as exam_type_name
 FROM student_practice_sessions ps
 JOIN past_question_subjects s ON ps.subject_id = s.id
 JOIN exam_types et ON ps.exam_type_id = et.id
@@ -861,9 +861,9 @@ type GetStudentPracticeHistoryRow struct {
 	EndTime        pgtype.Timestamptz   `json:"end_time"`
 	TotalQuestions int32                `json:"total_questions"`
 	Score          *float64             `json:"score"`
+	TimerLimit     *int32               `json:"timer_limit"`
 	Status         NullSubmissionStatus `json:"status"`
 	CreatedAt      pgtype.Timestamptz   `json:"created_at"`
-	TimerLimit     *int32               `json:"timer_limit"`
 	SubjectName    string               `json:"subject_name"`
 	ExamTypeName   string               `json:"exam_type_name"`
 }
@@ -886,9 +886,9 @@ func (q *Queries) GetStudentPracticeHistory(ctx context.Context, studentID uuid.
 			&i.EndTime,
 			&i.TotalQuestions,
 			&i.Score,
+			&i.TimerLimit,
 			&i.Status,
 			&i.CreatedAt,
-			&i.TimerLimit,
 			&i.SubjectName,
 			&i.ExamTypeName,
 		); err != nil {
@@ -966,7 +966,7 @@ SET
     question_subpart = COALESCE($14, question_subpart),
     updated_at = CURRENT_TIMESTAMP
 WHERE id = $1
-RETURNING id, question_text, question_type, options, correct_options, points, image_url, explanation, topic_id, year_id, subject_id, exam_type_id, created_by, is_active, created_at, updated_at, question_number, question_subpart
+RETURNING id, question_text, question_number, question_subpart, question_type, options, correct_options, points, image_url, explanation, topic_id, year_id, subject_id, exam_type_id, created_by, is_active, created_at, updated_at
 `
 
 type UpdatePastQuestionParams struct {
@@ -1007,6 +1007,8 @@ func (q *Queries) UpdatePastQuestion(ctx context.Context, arg UpdatePastQuestion
 	err := row.Scan(
 		&i.ID,
 		&i.QuestionText,
+		&i.QuestionNumber,
+		&i.QuestionSubpart,
 		&i.QuestionType,
 		&i.Options,
 		&i.CorrectOptions,
@@ -1021,8 +1023,6 @@ func (q *Queries) UpdatePastQuestion(ctx context.Context, arg UpdatePastQuestion
 		&i.IsActive,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.QuestionNumber,
-		&i.QuestionSubpart,
 	)
 	return i, err
 }
@@ -1110,7 +1110,7 @@ SET
     score = $3,
     status = $4
 WHERE id = $1
-RETURNING id, student_id, exam_type_id, subject_id, start_time, end_time, total_questions, score, status, created_at, timer_limit
+RETURNING id, student_id, exam_type_id, subject_id, start_time, end_time, total_questions, score, timer_limit, status, created_at
 `
 
 type UpdatePracticeSessionParams struct {
@@ -1137,9 +1137,9 @@ func (q *Queries) UpdatePracticeSession(ctx context.Context, arg UpdatePracticeS
 		&i.EndTime,
 		&i.TotalQuestions,
 		&i.Score,
+		&i.TimerLimit,
 		&i.Status,
 		&i.CreatedAt,
-		&i.TimerLimit,
 	)
 	return i, err
 }
@@ -1194,7 +1194,7 @@ DO UPDATE SET
     is_active = EXCLUDED.is_active,
     is_default = EXCLUDED.is_default,
     updated_at = CURRENT_TIMESTAMP
-RETURNING school_id, exam_type_id, is_active, created_at, updated_at, is_default
+RETURNING school_id, exam_type_id, is_active, is_default, created_at, updated_at
 `
 
 type UpsertSchoolPastQuestionSettingParams struct {
@@ -1216,9 +1216,9 @@ func (q *Queries) UpsertSchoolPastQuestionSetting(ctx context.Context, arg Upser
 		&i.SchoolID,
 		&i.ExamTypeID,
 		&i.IsActive,
+		&i.IsDefault,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.IsDefault,
 	)
 	return i, err
 }

@@ -20,7 +20,7 @@ INSERT INTO academic_years (
     is_active
 ) VALUES (
     $1, $2, $3, $4
-) RETURNING id, name, start_date, end_date, is_active, created_at, updated_at, school_id
+) RETURNING id, school_id, name, start_date, end_date, is_active, created_at, updated_at
 `
 
 type CreateAcademicYearParams struct {
@@ -40,19 +40,19 @@ func (q *Queries) CreateAcademicYear(ctx context.Context, arg CreateAcademicYear
 	var i AcademicYear
 	err := row.Scan(
 		&i.ID,
+		&i.SchoolID,
 		&i.Name,
 		&i.StartDate,
 		&i.EndDate,
 		&i.IsActive,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.SchoolID,
 	)
 	return i, err
 }
 
 const deleteAcademicYear = `-- name: DeleteAcademicYear :one
-DELETE FROM academic_years WHERE id = $1 RETURNING id, name, start_date, end_date, is_active, created_at, updated_at, school_id
+DELETE FROM academic_years WHERE id = $1 RETURNING id, school_id, name, start_date, end_date, is_active, created_at, updated_at
 `
 
 func (q *Queries) DeleteAcademicYear(ctx context.Context, id uuid.UUID) (AcademicYear, error) {
@@ -60,19 +60,19 @@ func (q *Queries) DeleteAcademicYear(ctx context.Context, id uuid.UUID) (Academi
 	var i AcademicYear
 	err := row.Scan(
 		&i.ID,
+		&i.SchoolID,
 		&i.Name,
 		&i.StartDate,
 		&i.EndDate,
 		&i.IsActive,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.SchoolID,
 	)
 	return i, err
 }
 
 const getAcademicYearByID = `-- name: GetAcademicYearByID :one
-SELECT id, name, start_date, end_date, is_active, created_at, updated_at, school_id FROM academic_years WHERE id = $1 LIMIT 1
+SELECT id, school_id, name, start_date, end_date, is_active, created_at, updated_at FROM academic_years WHERE id = $1 LIMIT 1
 `
 
 func (q *Queries) GetAcademicYearByID(ctx context.Context, id uuid.UUID) (AcademicYear, error) {
@@ -80,19 +80,19 @@ func (q *Queries) GetAcademicYearByID(ctx context.Context, id uuid.UUID) (Academ
 	var i AcademicYear
 	err := row.Scan(
 		&i.ID,
+		&i.SchoolID,
 		&i.Name,
 		&i.StartDate,
 		&i.EndDate,
 		&i.IsActive,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.SchoolID,
 	)
 	return i, err
 }
 
 const getActiveAcademicYear = `-- name: GetActiveAcademicYear :one
-SELECT id, name, start_date, end_date, is_active, created_at, updated_at, school_id FROM academic_years WHERE is_active = true LIMIT 1
+SELECT id, school_id, name, start_date, end_date, is_active, created_at, updated_at FROM academic_years WHERE is_active = true LIMIT 1
 `
 
 func (q *Queries) GetActiveAcademicYear(ctx context.Context) (AcademicYear, error) {
@@ -100,19 +100,19 @@ func (q *Queries) GetActiveAcademicYear(ctx context.Context) (AcademicYear, erro
 	var i AcademicYear
 	err := row.Scan(
 		&i.ID,
+		&i.SchoolID,
 		&i.Name,
 		&i.StartDate,
 		&i.EndDate,
 		&i.IsActive,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.SchoolID,
 	)
 	return i, err
 }
 
 const listAcademicYears = `-- name: ListAcademicYears :many
-SELECT id, name, start_date, end_date, is_active, created_at, updated_at, school_id FROM academic_years ORDER BY start_date DESC
+SELECT id, school_id, name, start_date, end_date, is_active, created_at, updated_at FROM academic_years ORDER BY start_date DESC
 `
 
 func (q *Queries) ListAcademicYears(ctx context.Context) ([]AcademicYear, error) {
@@ -126,13 +126,13 @@ func (q *Queries) ListAcademicYears(ctx context.Context) ([]AcademicYear, error)
 		var i AcademicYear
 		if err := rows.Scan(
 			&i.ID,
+			&i.SchoolID,
 			&i.Name,
 			&i.StartDate,
 			&i.EndDate,
 			&i.IsActive,
 			&i.CreatedAt,
 			&i.UpdatedAt,
-			&i.SchoolID,
 		); err != nil {
 			return nil, err
 		}
@@ -161,7 +161,7 @@ UPDATE academic_years SET
     is_active = COALESCE($5, is_active),
     updated_at = CURRENT_TIMESTAMP
 WHERE id = $1
-RETURNING id, name, start_date, end_date, is_active, created_at, updated_at, school_id
+RETURNING id, school_id, name, start_date, end_date, is_active, created_at, updated_at
 `
 
 type UpdateAcademicYearParams struct {
@@ -183,13 +183,13 @@ func (q *Queries) UpdateAcademicYear(ctx context.Context, arg UpdateAcademicYear
 	var i AcademicYear
 	err := row.Scan(
 		&i.ID,
+		&i.SchoolID,
 		&i.Name,
 		&i.StartDate,
 		&i.EndDate,
 		&i.IsActive,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.SchoolID,
 	)
 	return i, err
 }

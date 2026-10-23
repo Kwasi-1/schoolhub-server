@@ -2,7 +2,6 @@ package attendance
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -216,25 +215,7 @@ func (s *Service) GetDetailedAttendanceStats(ctx context.Context, schoolID, clas
 }
 
 func (s *Service) GetAttendanceSettings(ctx context.Context, schoolID uuid.UUID) (*AttendanceSettings, error) {
-	features, err := s.store.GetSchoolFeatures(ctx, schoolID)
-	if err != nil {
-		return nil, err
-	}
-
-	for _, f := range features {
-		if f.FeatureName == "attendance" {
-			if f.Config == nil {
-				return &AttendanceSettings{Mode: "subject"}, nil
-			}
-
-			var settings AttendanceSettings
-			err := json.Unmarshal(f.Config, &settings)
-			if err != nil {
-				return &AttendanceSettings{Mode: "subject"}, nil
-			}
-			return &settings, nil
-		}
-	}
-
+	// Since school_features table is removed, we fall back to the default 'subject' mode.
+	// Future enhancements may involve a centralized module configuration table.
 	return &AttendanceSettings{Mode: "subject"}, nil
 }

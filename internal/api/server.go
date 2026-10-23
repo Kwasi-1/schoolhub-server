@@ -129,10 +129,9 @@ func (server *Server) setupRouter() {
 	v1 := router.Group("/api/v1")
 	{
 		// Public routes (auth)
-		routes.SetupAuthRoutes(v1, authHandler)
+		routes.SetupAuthRoutes(v1, authHandler, authMiddleware)
 
 		// Common routes
-		v1.GET("/auth/password", authMiddleware.AuthUser(), authHandler.UpdatePassword)
 		v1.GET("/school/modules", authMiddleware.AuthUser(), adminHandler.FetchSchoolModules)
 		v1.GET("/academic-years", authMiddleware.AuthUser(), adminHandler.GetAcademicYears)
 		v1.GET("/terms", authMiddleware.AuthUser(), adminHandler.GetTerms)

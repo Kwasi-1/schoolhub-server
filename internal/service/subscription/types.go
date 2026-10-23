@@ -37,6 +37,7 @@ type SubscriptionResponse struct {
 	ScheduledDowngradeTo    *string                 `json:"scheduled_downgrade_to,omitempty"`
 	ScheduledDowngradeItems []string                `json:"scheduled_downgrade_items,omitempty"`
 	IsPastDue               bool                    `json:"is_past_due"`
+	TierName                string                  `json:"tier_name"`
 	Items                   []SubscriptionItem      `json:"items"`
 }
 
@@ -54,7 +55,6 @@ type DowngradeSubscriptionRequest struct {
 
 type SubscriptionItem struct {
 	ItemName string `json:"item_name"`
-	Amount   string `json:"amount"`
 }
 
 type UpdatePricingRequest struct {

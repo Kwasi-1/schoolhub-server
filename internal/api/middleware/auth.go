@@ -141,47 +141,28 @@ func (m *AuthMiddleware) SubscriptionMiddleware(moduleName string) gin.HandlerFu
 		}
 		schoolID := schoolIDVal.(uuid.UUID)
 
-		// 2. Check Active Subscription
-		// We use GetActiveSubscriptionBySchool which already checks status='active' AND expiry_date > now()
-		sub, err := m.store.GetActiveSubscriptionBySchool(context.Background(), schoolID)
-		if err != nil {
-			c.AbortWithStatusJSON(http.StatusForbidden, util.ErrorResponse{
-				Success: false,
-				Message: "Subscription Expired",
-				Error:   "school subscription is inactive or expired",
-			})
-			return
-		}
-
-		// 3. Check Module Access (if moduleName is provided)
+		// 2. Check Active Subscription & Module Access
 		if moduleName != "" {
-			// Check if this module is an item in the active subscription
-			items, err := m.store.GetSubscriptionItems(context.Background(), sub.ID)
-			if err != nil {
-				c.AbortWithStatusJSON(http.StatusInternalServerError, util.ErrorResponse{
-					Success: false,
-					Message: "Internal Server Error",
-					Error:   "failed to check subscription items",
-				})
-				return
-			}
-
-			hasAccess := false
-			for _, item := range items {
-				if item.ItemName == moduleName {
-					hasAccess = true
-					break
-				}
-			}
-
-			// If not in items, check legacy/admin-only modules if any exist
-			if !hasAccess {
-				// Some modules might be perpetual or granted differently
-				// For now, if it's not in the active subscription items, deny.
+			hasAccess, err := m.store.CheckSchoolModuleAccess(context.Background(), db.CheckSchoolModuleAccessParams{
+				SchoolID: schoolID,
+				Name:     moduleName,
+			})
+			if err != nil || !hasAccess {
 				c.AbortWithStatusJSON(http.StatusForbidden, util.ErrorResponse{
 					Success: false,
 					Message: "Forbidden",
-					Error:   fmt.Sprintf("school does not have active subscription for module: %s", moduleName),
+					Error:   fmt.Sprintf("school does not have an active subscription for module: %s", moduleName),
+				})
+				return
+			}
+		} else {
+			// Just check for any active subscription
+			_, err := m.store.GetActiveSubscriptionBySchool(context.Background(), schoolID)
+			if err != nil {
+				c.AbortWithStatusJSON(http.StatusForbidden, util.ErrorResponse{
+					Success: false,
+					Message: "Subscription Expired",
+					Error:   "school subscription is inactive or expired",
 				})
 				return
 			}
